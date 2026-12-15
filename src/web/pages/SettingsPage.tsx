@@ -1,0 +1,126 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Save } from "lucide-react";
+import { MAX_ZIP_MB } from "../../shared/constants";
+import type { Settings } from "../../shared/types";
+import { api, parseResponse, queryClient, settingsQuery } from "../api-client";
+import { ErrorText, TtlOptions } from "../components/ui";
+
+function Form({ values }: { values: Settings }) {
+  const save = useMutation({
+    mutationFn: (json: Settings) => parseResponse(api.settings.$put({ json })),
+    onSuccess: async ({ host }) => {
+      if (location.hostname !== "localhost" && host !== location.hostname) {
+        location.replace(`https://${host}/settings`);
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: ["settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["sites"] });
+    },
+  });
+  return (
+    <form
+      className="card config"
+      onChange={() => save.reset()}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const fields = Object.fromEntries(new FormData(event.currentTarget));
+        save.mutate({
+          base_domain: String(fields.base_domain).trim().toLowerCase(),
+          admin_subdomain: String(fields.admin_subdomain).trim().toLowerCase(),
+          preview_prefix: String(fields.preview_prefix).trim().toLowerCase(),
+          default_ttl: fields.default_ttl as Settings["default_ttl"],
+          max_upload_mb: Number(fields.max_upload_mb),
+        });
+      }}
+    >
+      <section>
+        <h2>域名</h2>
+        <p className="muted">更改域名前请先配置 DNS 和 Worker 路由。管理地址变更后需重新登录并配对设备。</p>
+        <div className="two-col">
+          <div>
+            <label htmlFor="base_domain">根域名</label>
+            <input
+              id="base_domain"
+              name="base_domain"
+              defaultValue={values.base_domain}
+              required
+              maxLength={189}
+            />
+          </div>
+          <div>
+            <label htmlFor="admin_subdomain">管理台子域名</label>
+            <input
+              id="admin_subdomain"
+              name="admin_subdomain"
+              defaultValue={values.admin_subdomain}
+              required
+              maxLength={63}
+            />
+          </div>
+        </div>
+        <label htmlFor="preview_prefix">预览子域名前缀</label>
+        <div className="field">
+          <input
+            id="preview_prefix"
+            name="preview_prefix"
+            placeholder="无前缀"
+            defaultValue={values.preview_prefix}
+            maxLength={15}
+          />
+          <span>demo.{values.base_domain}</span>
+        </div>
+        <p className="muted">
+          留空可直接使用站点名。修改前缀会改变所有线上预览链接。
+          {location.hostname === "localhost" && "本地预览始终使用 demo.localhost。"}
+        </p>
+      </section>
+      <section>
+        <h2>发布默认值</h2>
+        <div className="two-col">
+          <div>
+            <label htmlFor="default_ttl">默认有效期</label>
+            <select id="default_ttl" name="default_ttl" defaultValue={values.default_ttl}>
+              <TtlOptions />
+            </select>
+          </div>
+          <div>
+            <label htmlFor="max_upload_mb">ZIP 上传上限（MiB）</label>
+            <input
+              id="max_upload_mb"
+              name="max_upload_mb"
+              type="number"
+              min={1}
+              max={MAX_ZIP_MB}
+              defaultValue={values.max_upload_mb}
+              required
+            />
+          </div>
+        </div>
+        <p className="muted">可设为 1–{MAX_ZIP_MB} MiB。更大的项目请用 TAR 流式上传。</p>
+      </section>
+      <footer>
+        <ErrorText error={save.error} />
+        {save.isSuccess && (
+          <span role="status">
+            <CheckCircle2 size={17} />
+            设置已保存
+          </span>
+        )}
+        <button className="btn primary" disabled={save.isPending}>
+          <Save size={16} />
+          保存设置
+        </button>
+      </footer>
+    </form>
+  );
+}
+export function SettingsPage() {
+  const settings = useQuery(settingsQuery);
+  return (
+    <div className="max-w-3xl mx-auto">
+      <h1 className="mb-6">系统设置</h1>
+      <ErrorText error={settings.error} />
+      {settings.data && <Form values={settings.data} />}
+    </div>
+  );
+}

@@ -5,6 +5,8 @@ export default defineConfig({
     name: "openhtml",
     entrypoint: "./src/worker/index.ts",
     compatibilityDate: "2026-12-01",
+    // macOS bsdtar pads gzip output on pipes. Validate ISIZE and TAR termination in the reader.
+    compatibilityFlags: ["no_strict_compression_checks"],
     workersDev: false,
     assets: { runWorkerFirst: true, notFoundHandling: "single-page-application" },
     env: {

@@ -1,76 +1,80 @@
 ---
 name: openhtml
-description: Publish temporary or persistent static web pages, single HTML files, Vite/React/Vue frontend build directories (dist/build), or archives to a self-hosted OpenHTML Drop server with isolated preview subdomains and auto-expiration via zero-CLI curl streaming. Use whenever the user asks to preview, share, host, deploy, or drop an HTML file or static frontend site via OpenHTML.
+description: Publish or update an HTML page, a built static frontend (dist, build, out), or a site archive on the user's existing OpenHTML instance. Use when the user asks to share a preview through OpenHTML, set a preview slug or expiration, or remove a named OpenHTML site. Server provisioning belongs to AGENT_DEPLOY.md.
 ---
 
-# OpenHTML Static Drop Skill
+# Publish with OpenHTML
 
-Publish single `.html` files or static frontend build folders (`dist/`, `build/`, `out/`) to the user's self-hosted **OpenHTML** instance and return a live HTTPS preview subdomain URL.
+## 1. Check pairing silently
 
-## Security Redline (Mandatory)
+Run this exact existence check first.
 
-- Credentials and the user's target deployment endpoint live inside `"$HOME/.config/openhtml/curlrc"`.
-- **NEVER** read, `cat`, `head`, `grep`, or print the contents of `"$HOME/.config/openhtml/curlrc"` into your terminal output or conversation context.
-- Only check whether the file exists using `test -f "$HOME/.config/openhtml/curlrc"`.
-
----
-
-## Workflow
-
-### Step 1: Silently Check Pairing State
-
-Run a non-reading existence check:
-
-```bash
-test -f "$HOME/.config/openhtml/curlrc" && echo "PAIRED" || echo "UNPAIRED"
+```sh
+test -f "$HOME/.config/openhtml/curlrc"
 ```
 
-- If `PAIRED` -> Proceed directly to **Step 3**.
-- If `UNPAIRED` -> Proceed to **Step 2**.
+The file holds both the deployment URL and a private device token. Never open, `cat`,
+print, parse, copy into chat, or inspect it. Pass it directly to `curl -K`.
+Avoid verbose curl output, tracing, redirects on uploads, and shell debugging.
 
-### Step 2: First-Time Device Pairing (Only When Unpaired)
+If the check succeeds, continue to publishing. If it fails, ask for the user's
+trusted OpenHTML admin hostname, such as `drop.example.com`. If they have no
+server, help them clone OpenHTML and follow `AGENT_DEPLOY.md` in that checkout.
+Use the confirmed HTTPS hostname only, without a path, query or shell syntax.
 
-1. Ask the user for their self-hosted OpenHTML admin domain (for example, `drop.example.com`).
-   - If the user has not deployed an OpenHTML server yet, instruct them to clone the OpenHTML repository and ask their AI Agent to follow `AGENT_DEPLOY.md` for automated Cloudflare deployment.
-2. Once the user provides `<admin-domain>`, run the official pairing script:
-   ```bash
-   curl -fsSL "https://<admin-domain>/auth/setup" | sh
-   ```
-3. The script opens the browser approval page (`https://<admin-domain>/approve/XXXX-XXXX`) and polls until the user clicks **Approve Device**, then writes `"$HOME/.config/openhtml/curlrc"` (`chmod 600`).
-
-### Step 3: Package & Stream-Deploy
-
-Choose the command matching the target artifact:
-
-#### A. Single `.html` File
-```bash
-curl -K "$HOME/.config/openhtml/curlrc" -T path/to/index.html
+```sh
+curl -fsSL https://drop.example.com/auth/setup | sh
 ```
 
-#### B. Static Directory or Frontend Project (`package.json`)
-1. If the target is a source project (React, Vite, Vue, Astro, Next static export, etc.) and hasn't been built yet, build the static output folder first (e.g., `pnpm build` / `npm run build`).
-2. Stream the built static directory (`dist`, `build`, or `out`) directly via `tar -czf -` without creating temporary archive files on disk:
-```bash
+The app opens or prints an approval URL. Tell the user to compare the displayed
+code and device name, sign in, and approve within ten minutes. Wait for completion
+and repeat the existence check. Never ask for the admin key or device token.
+
+## 2. Select the public artifact
+
+Publish only material the user intends to make public. Confirm the selected
+artifact exists, and check the build succeeded before starting the pipe.
+Inspect project scripts and lockfiles to choose the appropriate build command
+(e.g. `pnpm build`). For a frontend, publish the resulting static directory with
+an entry page and assets. Keep source trees, secrets and server code out of it.
+A standalone HTML upload has no sibling files. Use the directory for relative assets.
+
+```sh
+# One self-contained page
+curl -K "$HOME/.config/openhtml/curlrc" -T ./demo.html
+
+# Built directory, with no intermediate archive
 tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
+
+# An existing ZIP, TAR or tar.gz
+curl -K "$HOME/.config/openhtml/curlrc" -T ./site.zip
 ```
 
-#### C. Custom Subdomain Slug or Expiration TTL (Optional)
-- Specify subdomain name (`X-Slug: <slug>`, lowercase alphanumeric + hyphens, 2–48 chars):
-  ```bash
-  tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -H "X-Slug: my-demo" -T -
-  ```
-- Specify expiration (`X-TTL: 1h` | `24h` | `7d` | `30d` | `never`):
-  ```bash
-  curl -K "$HOME/.config/openhtml/curlrc" -H "X-TTL: 24h" -T demo.html
-  ```
+Choose one command. Omit `X-Slug` for a fresh random URL. A specified slug
+can replace an existing site. Use it for an intended update or a requested name.
+Use 2–48 lowercase letters, digits or internal hyphens. Map requested durations
+to `1h`, `24h`, `7d`, `30d` or `never`. Omit `X-TTL` for the instance default.
 
-#### D. Destroy a Deployed Temporary Site (When Requested)
-```bash
-curl -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-demo"
+```sh
+tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -H "X-Slug: my-app" -H "X-TTL: 24h" -T -
 ```
 
-### Step 4: Report Preview URL & Troubleshooting
+Only when the user asks to destroy a specific site, confirm the target from the
+request and use its slug.
 
-- Present the returned `https://...` preview URL clearly to the user.
-- If `curl` returns `401 Unauthorized`, the device token may have been revoked in the Admin Dashboard — ask the user for their OpenHTML admin domain and re-run Step 2 (`curl -fsSL https://<admin-domain>/auth/setup | sh`).
-- If `curl` returns `423 Locked` or `403 Forbidden` on an existing `X-Slug`, that slug is either locked against overwrites or owned by another device; omit `X-Slug` for a fresh random subdomain or choose a new `X-Slug`.
+```sh
+curl -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
+```
+
+## 3. Verify the result
+
+For uploads, require a successful command and a single preview URL. Check the
+returned public page without `-K` or authorization, then show the link and any
+requested TTL. On failure, report the actual error.
+
+- `401` with `-K` usually means the credential was revoked. Confirm the trusted
+  admin domain before pairing again. Pairing replaces the local configuration.
+- `403`, `409` or `423` means ownership, a concurrent change or a lock prevents
+  this update. Preserve the site and explain the conflict. Use a new name only
+  if it fits the user's request.
+- `413` on ZIP means the user can publish the unpacked directory via streaming TAR.

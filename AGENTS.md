@@ -1,47 +1,109 @@
-# AGENTS.md — OpenHTML Architecture & Agent Contract
+# AGENTS.md — OpenHTML
 
-## 1. Project Positioning
-**OpenHTML** is a self-hosted, zero-CLI Cloudflare Drop / Vercel Drop alternative for instant temporary static web hosting (single `.html`, Vite/React `dist/`, `.tar.gz`, `.zip`) created by humans or AI Coding Agents.
-- **Runtime Architecture**: Single Cloudflare Worker full-stack app (`cloudflare.config.ts` + Vite + `@cloudflare/vite-plugin`), combining a **Hono** gateway/RPC backend, **React 19 + TanStack Router + TanStack Query + Tailwind CSS v4** SPA dashboard, **Cloudflare R2** object storage (behind `StorageAdapter`), and **Cloudflare D1** metadata/settings store.
+## 1. Project positioning
 
-## 2. Intent Routing (Read Before Acting)
-1. **Deploy OpenHTML to the user's own Cloudflare account / domain**
-   -> Immediately read and execute [`AGENT_DEPLOY.md`](./AGENT_DEPLOY.md) step-by-step.
-2. **Publish a static HTML file or frontend directory to an existing OpenHTML instance**
-   -> Follow [`skills/openhtml/SKILL.md`](./skills/openhtml/SKILL.md) using `$HOME/.config/openhtml/curlrc`.
-3. **Modify, debug, or extend OpenHTML source code**
-   -> Strictly respect the Repository Map and Non-Negotiable Invariants below.
+OpenHTML is a self-hosted Cloudflare Drop / Vercel Drop alternative for temporary static sites from people and coding agents.
+One Cloudflare Worker serves a Hono gateway and RPC API, a React 19 + TanStack Router/Query SPA, R2 objects and D1 metadata.
+Publishing an HTML page, static build, ZIP, TAR or gzip TAR requires only curl and optionally tar.
 
-## 3. Repository Map & Extension Boundaries
-- `cloudflare.config.ts` — Cloudflare Worker config (`cf/config`), bindings (`BUCKET`, `DB`, `ASSETS`), `runWorkerFirst: true`, Cron schedule.
-- `vite.config.ts` — Vite + `@cloudflare/vite-plugin` + Tailwind CSS v4 + React build entry.
-- `migrations/0001_init.sql` — D1 SQLite schema (`sites`, `devices`, `device_codes`, `settings`).
-- `src/shared/` — Shared constants, MIME map, reserved slugs, DTO & RPC types (`constants.ts`, `types.ts`).
-- `src/worker/index.ts` — Worker `fetch` (Host-based traffic split) & `scheduled` (expired site GC) entrypoints.
-- `src/worker/env.ts` — Minimal Worker `Env` interface (`BUCKET`, `DB`, `ASSETS`, `ADMIN_TOKEN`).
-- `src/worker/storage/` — **Object storage abstraction (`adapter.ts`, `r2.ts`, `memory.ts`)**. All site file reads/writes/deletes MUST go through `StorageAdapter` (never couple business routes directly to `R2Bucket`), preserving clean portability for future S3 and Docker adapters.
-- `src/worker/db/` — D1 queries, lazy schema bootstrap, and dynamic `settings` loader (`schema.ts`, `settings.ts`).
-- `src/worker/auth/` — Multi-credential auth (`Bearer`, `Basic`, `__Host-` cookie), SHA-256 device token hashing, `401` Agent guidance, and POSIX `/auth/setup` pairing script (`crypto.ts`, `middleware.ts`, `setup-script.ts`).
-- `src/worker/archive/` — Magic-byte sniffer, streaming Gzip + USTAR/PAX TAR parser, `fflate` ZIP extractor, path traversal filter & single top-level wrapper directory stripper (`sniff.ts`, `tar-stream.ts`, `zip.ts`, `sanitize.ts`).
-- `src/worker/routes/` — Preview subdomain server (`preview.ts`), `PUT/DELETE /_deploy` gateway (`deploy.ts`), Hono RPC `/api/*` (`api.ts`), `/auth/setup` & `/llms.txt` (`meta.ts`).
-- `src/web/` — Light-only Admin SPA (`router.tsx`, `api-client.ts`, `pages/{LoginPage,DashboardPage,DevicesPage,SettingsPage,ApprovePage}.tsx`).
-- `skills/openhtml/SKILL.md` — Global AI Skill installable via `npx skills add <owner>/openhtml -g`.
-- `test/` — Vitest unit & integration suites (`tar-stream.test.ts`, `deploy.test.ts`, `auth.test.ts`).
+## 2. Intent routing
 
-## 4. Non-Negotiable Architecture & Security Invariants
-1. **Modern Cloudflare CLI Only**: Always run `cf` (`cf/config` + `cloudflare.config.ts`) under **Node.js LTS** (`pnpm`). Never create `wrangler.toml` / `wrangler.jsonc`, never run `cf` under Bun, and never invoke interactive commands that hang non-TTY terminals.
-2. **Preview vs. Admin Asset Isolation**: `assets.runWorkerFirst` MUST remain `true`. Only requests matching the admin host (`<admin_subdomain>.<base_domain>` or bare `localhost`) may fall through to `env.ASSETS.fetch(request)`. Preview subdomains (`<preview_prefix><slug>.<base_domain>` or `<slug>.localhost`) MUST NEVER serve admin SPA assets.
-3. **Zero-Bloat Environment Variables**: Do NOT add extra Worker env vars. Keep bindings strictly to `BUCKET`, `DB`, `ASSETS`, and the single secret `ADMIN_TOKEN`. All runtime parameters (`base_domain`, `admin_subdomain`, `preview_prefix`, `default_ttl`, `max_upload_mb`) live in the D1 `settings` table.
-4. **Auth, Cookie & CPU Safety**:
-   - Admin browser sessions on HTTPS MUST use `__Host-openhtml_session` (`HttpOnly; Secure; SameSite=Lax; Path=/`, no `Domain` attribute) so `p-*` sibling subdomains cannot read or forge cookies (fallback cookie name allowed only on `http://localhost`).
-   - D1 `devices` stores only SHA-256 token hashes and short prefix masks, never plaintext tokens.
-   - AI Agents and scripts MUST NEVER `cat`, print, or read the contents of `$HOME/.config/openhtml/curlrc` into model context (check existence strictly via `test -f "$HOME/.config/openhtml/curlrc"`).
-   - `.tar.gz` / `.tar` uploads MUST be parsed via streaming `DecompressionStream("gzip")` + incremental 512-byte TAR block parsing to stay within the Cloudflare Workers Free 10ms CPU budget.
-5. **Minimalist Light UI Only**: Admin SPA strictly uses a clean light palette (`#F8FAFC` canvas, `#FFFFFF` cards, `1px #E2E8F0` borders, crisp slate typography). Do not introduce dark mode toggles, neon gradients, or visual clutter.
+1. Deploy the **OpenHTML service** into the user's Cloudflare account or domain.
+   Read [AGENT_DEPLOY.md](./AGENT_DEPLOY.md) immediately and follow its six steps in order.
+   Check zone ownership, DNS conflicts and existing Worker routes before any remote writes.
+2. Publish a **static page or build** to an existing OpenHTML service.
+   Follow [skills/openhtml/SKILL.md](./skills/openhtml/SKILL.md) and pass the private config to curl.
+   Check pairing only with `test -f "$HOME/.config/openhtml/curlrc"`.
+   Use the build output, keep source trees and secrets out of public previews.
+3. Modify, debug or extend this checkout.
+   Follow the boundaries and invariants below. Run the complete local verification suite.
+   A source change or a local test does not authorize a production deployment.
 
-## 5. Development & Verification Commands
-Every code modification MUST pass all three verification checks before completion:
-- Local Dev Server: `pnpm dev`
-- Unit & Gateway Tests: `pnpm test`
-- Strict TypeScript Check: `pnpm typecheck` (`tsc --noEmit`)
-- Production Bundle Build: `pnpm build`
+## 3. Repository map and extension boundaries
+
+### Project and data
+
+- `package.json`, `pnpm-lock.yaml` and `.node-version` pin the toolchain and define the project commands.
+- `cloudflare.config.ts` uses `cf/config` for the Worker, bindings, asset handling and scheduled trigger.
+- `vite.config.ts` registers React, Tailwind v4 and `@cloudflare/vite-plugin`.
+- `vitest.config.ts` keeps tests separate from the dev server. `tsconfig.json` enables strict checking.
+- `migrations/0001_init.sql` creates `sites`, `devices`, `device_codes`, `settings` and `garbage`.
+- `src/shared/constants.ts` owns TTL options, DNS limits, reserved names, MIME and UTF-8 policy.
+- `src/shared/types.ts` carries the public site, device, pairing and settings shapes.
+
+### Worker
+
+- `src/worker/index.ts` owns the top-level Hono host boundary and the `fetch` and `scheduled` handlers.
+- `src/worker/env.ts` defines the four bindings, request variables and authenticated principals.
+- `src/worker/db/schema.ts` bootstraps a fresh local D1 from the migration using prepared statements.
+- `src/worker/db/settings.ts` loads settings per request, validates names and builds preview URLs.
+- `src/worker/db/sites.ts` owns version publication, conditional deletion, expiry and garbage retries.
+- `src/worker/storage/adapter.ts` defines `StorageAdapter`. Implement future S3 or Docker storage here as siblings.
+- `src/worker/storage/r2.ts` adapts known-length streams, object reads and paginated prefix deletion.
+- `src/worker/storage/memory.ts` provides a deterministic in-memory test implementation.
+- `src/worker/auth/crypto.ts` generates secrets, SHA-256 digests and signed, expiring sessions.
+- `src/worker/auth/middleware.ts` checks Bearer, Basic and cookies, admin roles and the 401 recovery hint.
+- `src/worker/auth/setup-script.ts` generates the POSIX pairing script and writes the private curl config.
+- `src/worker/archive/sniff.ts` selects single HTML, TAR, gzip or ZIP from the first 512 bytes.
+- `src/worker/archive/reader.ts` bounds reads and streams individual entries with backpressure.
+- `src/worker/archive/tar-stream.ts` handles USTAR, PAX local/global records and GNU long names.
+- `src/worker/archive/gzip.ts` validates ISIZE while permitting macOS bsdtar stdout padding.
+- `src/worker/archive/zip.ts` enforces compressed and expanded size limits before fflate extraction.
+- `src/worker/archive/sanitize.ts` rejects unsafe paths, filters metadata and finds a common wrapper.
+- `src/worker/routes/preview.ts` handles per-site GET/HEAD, SPA fallback, conditional responses and 410.
+- `src/worker/routes/deploy.ts` handles PUT/DELETE, ownership, locks and version staging.
+- `src/worker/routes/api.ts` defines the management RPC contract, pairing and credential revocation.
+- `src/worker/routes/meta.ts` serves `/auth/setup` and `/llms.txt` for the current administrator origin.
+
+### SPA, operations and tests
+
+- `index.html` and `public/mark.svg` are the dashboard entry and logo.
+- `src/web/main.tsx`, `src/web/router.tsx` and `src/web/api-client.ts` own providers, guards and typed Hono RPC.
+- `src/web/files.ts` walks directory entries and composes TAR Blobs from File references.
+- `src/web/components/` contains `Layout.tsx`, `Uploader.tsx`, `Terminal.tsx` and `ui.tsx`.
+- `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
+- `src/web/styles.css` owns the responsive light theme.
+- `scripts/bootstrap-device.mjs` provisions the first device using authenticated cf and exclusive local creation.
+- `skills/openhtml/SKILL.md` is the globally installable publishing skill.
+- `test/fixture.ts` provides isolated D1 and request fixtures. `test/auth.test.ts` covers sessions and pairing.
+- `test/deploy.test.ts` covers routing, ownership, expiration, concurrency and preview semantics.
+- `test/tar-stream.test.ts` covers fragmented archives, paths and limits.
+- `test/runtime.test.ts` exercises the Worker in workerd with emulated D1 and R2.
+
+## 4. Non-negotiable invariants
+
+1. Use Node.js LTS and pnpm. Invoke the pinned modern CLI with `pnpm exec cf`.
+   Follow the installed `cf/config` types. Never run cf under Bun.
+   Never create `wrangler.toml` or `wrangler.jsonc`, or block a non-TTY on an interactive prompt.
+2. Keep `worker.assets.runWorkerFirst: true` and the `ASSETS` binding.
+   Only the exact admin origin or bare localhost may reach `env.ASSETS.fetch`.
+   A preview, unknown host, missing file or expired link must never receive dashboard assets or API handlers.
+3. Limit Worker bindings to `BUCKET`, `DB`, `ASSETS` and the single secret `ADMIN_TOKEN`.
+   Store `base_domain`, `admin_subdomain`, `preview_prefix`, `default_ttl` and `max_upload_mb` in D1.
+4. Route every site object read, write and delete through `StorageAdapter`. Keep R2 calls out of business code.
+   Stage each upload under a fresh version. Publish with an atomic D1 ownership/version/lock check.
+   Never remove the live version on an ambiguous write. Retry cleanup by immutable version.
+   Check expiry before every preview read, even when scheduled collection is unavailable.
+5. Use `__Host-openhtml_session` on HTTPS with Secure, HttpOnly, SameSite=Lax, Path=/ and no Domain.
+   Allow the fallback cookie only on `http://localhost`. Check the origin of cookie-authenticated mutations.
+   Keep device tokens and poll secrets out of D1, logs, URLs, browser storage and chat.
+   Store only SHA-256 token digests and short prefix masks. Approval codes alone cannot retrieve tokens.
+   Never read, print, parse or trace `$HOME/.config/openhtml/curlrc`. Never change the global `~/.curlrc`.
+6. Preserve streaming `DecompressionStream("gzip")` and incremental 512-byte TAR parsing for the Free CPU budget.
+   Do not buffer a TAR archive. Test macOS padding and corrupt streams when changing decompression.
+   Filter traversal before storage and keep both ZIP limits. Retain UTF-8 MIME, ETag and noindex headers.
+7. Keep the SPA light only. Use `#F8FAFC` canvas, `#FFFFFF` cards, `1px #E2E8F0` borders and slate typography.
+   No dark theme, flashy gradients or decorative clutter. Check mobile layouts and keyboard interaction.
+
+## 5. Development and verification
+
+Install with `pnpm install --frozen-lockfile`. For local work use `.dev.vars.example` only if `.dev.vars` is absent.
+Never commit credentials. After every code change complete all four checks before reporting completion.
+
+- `pnpm dev` — run locally, verify the dashboard and an isolated `<slug>.localhost` request, then stop as needed.
+- `pnpm test` — run the Vitest unit, gateway and workerd integration suites.
+- `pnpm typecheck` — run strict `tsc --noEmit`.
+- `pnpm build` — build the Worker and admin assets into `.cloudflare/output/v1/`.
+
+For deployment-related changes, also inspect `pnpm exec cf deploy --prebuilt --dry-run`.
+Keep this map, the publishing skill, [README.md](./README.md) and deployment commands synchronized.
