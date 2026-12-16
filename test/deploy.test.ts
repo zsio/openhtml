@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { strToU8, zipSync } from "fflate";
-import { admin, bearer, fixture, json } from "./fixture";
+import { admin, bearer, fixture, json, client } from "./fixture";
 import { collectExpired, findSite } from "../src/worker/db/sites";
 import { MemoryStorage } from "../src/worker/storage/memory";
 
@@ -44,6 +44,7 @@ describe("deployment gateway", () => {
     });
     expect(await (await request("http://demo.localhost:5173")).text()).toBe("local");
     expect((await request("/demo", { method: "DELETE", headers: bearer() })).status).toBe(200);
+    await collectExpired(db(), storage);
     expect(storage.objects.size).toBe(0);
   });
   test.each(["admin", "drop", "api", "_x", "-x", "bad-", "abc.d", "中文", "a".repeat(49)])(
@@ -68,8 +69,8 @@ describe("deployment gateway", () => {
     expect((await put("demo", "a", "one")).status).toBe(200);
     expect((await put("demo", "b", "two")).status).toBe(403);
     expect((await request("/demo", { method: "DELETE", headers: bearer("two") })).status).toBe(403);
-    expect((await put("demo", "b", "one")).status).toBe(200);
-    expect((await put("demo", "c")).status).toBe(200);
+    expect((await client(request, "one").update("demo", "b")).status).toBe(200);
+    expect((await client(request).update("demo", "c")).status).toBe(200);
     expect((await findSite(db(), "demo"))!.owner_id).toBe("one");
     const lock = (value: boolean) =>
       request("/api/sites/demo", { method: "PATCH", ...json({ is_locked: value }) });
@@ -83,18 +84,19 @@ describe("deployment gateway", () => {
         .status,
     ).toBe(200);
     await drain();
+    await collectExpired(db(), storage);
     expect(storage.objects.size).toBe(0);
   });
   test("failed upload and concurrent lock preserve the live version", async () => {
     await put("demo", "original");
-    expect((await put("demo", new Uint8Array([31, 139, 1]))).status).toBe(400);
+    expect((await client(request).update("demo", new Uint8Array([31, 139, 1]))).status).toBe(400);
     const original = MemoryStorage.prototype.put;
     storage.put = async (...args) => {
       await original.call(storage, ...args);
       await db().prepare("UPDATE sites SET is_locked=1 WHERE slug='demo'").run();
     };
     try {
-      expect((await put("demo", "lost")).status).toBe(409);
+      expect((await client(request).update("demo", "lost")).status).toBe(409);
     } finally {
       storage.put = original;
     }
@@ -142,16 +144,16 @@ describe("preview isolation", () => {
     expect((await preview("missing", { Accept: "application/json" })).status).toBe(404);
     const js = await preview("app.mjs");
     expect(js.headers.get("Content-Type")).toMatch(/javascript; charset=utf-8/);
-    expect(js.headers.get("Cache-Control")).toBe("public, max-age=3600");
+    expect(js.headers.get("Cache-Control")).toBe("no-cache");
     const cached = await preview("app.mjs", { "If-None-Match": js.headers.get("etag")! });
     expect(cached.status).toBe(304);
     expect(cached.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
     expect((await preview("logo.svg")).headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
     expect(await (await request("https://p-demo.example.com", { method: "HEAD" })).text()).toBe("");
-    await put("demo", "new");
+    expect((await client(request).update("demo", "new")).status).toBe(200);
     await drain();
     expect((await preview("app.mjs")).status).toBe(404);
-    expect(storage.objects.size).toBe(1);
+    expect(storage.objects.size).toBe(5);
   });
   test("immediate 410 and deferred deletion independently of scheduled collection", async () => {
     await put("demo");
@@ -160,11 +162,12 @@ describe("preview isolation", () => {
     expect(res.status).toBe(410);
     await drain();
     expect((await preview()).status).toBe(404);
+    await collectExpired(db(), storage);
     expect(storage.objects.size).toBe(0);
     await put("job");
     await put("pinned");
     await db().prepare("UPDATE sites SET expires_at=1,is_pinned=(slug='pinned')").run();
-    await collectExpired(db(), storage);
+    expect(await collectExpired(db(), storage)).toMatchObject({ expired: 1, deleted: 1 });
     expect(await findSite(db(), "job")).toBeNull();
     expect(await findSite(db(), "pinned")).toBeTruthy();
     expect(storage.objects.size).toBe(1);

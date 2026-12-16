@@ -457,7 +457,7 @@ dialog::backdrop {
   font-size: 13px;
 }
 .site-row {
-  grid-template-columns: minmax(0, 2.45fr) 1.03fr 0.9fr minmax(0, 1fr) 1fr 142px;
+  grid-template-columns: minmax(0, 2.45fr) 1.03fr 0.9fr minmax(0, 1fr) 1fr 181px;
 }
 .column-labels {
   padding-block: 12px;
@@ -635,7 +635,7 @@ dialog::backdrop {
     grid-template-columns: 1.55fr 1fr;
   }
   .site-row {
-    grid-template-columns: minmax(0, 2fr) 1fr 0.8fr minmax(0, 1fr) 141px;
+    grid-template-columns: minmax(0, 2fr) 1fr 0.8fr minmax(0, 1fr) 181px;
     padding-inline: 14px;
   }
   .site-row time,

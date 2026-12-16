@@ -6,18 +6,25 @@ export class Cursor {
   position = 0;
   private readonly reader: ReadableStreamDefaultReader<Uint8Array>;
   private rest: Uint8Array<ArrayBuffer> = new Uint8Array();
-  constructor(source: ReadableStream<Uint8Array>) {
+  constructor(
+    source: ReadableStream<Uint8Array>,
+    private readonly limit = Infinity,
+  ) {
     this.reader = source.getReader();
   }
   private async take(max: number) {
     while (!this.rest.length) {
-      const { done, value } = await this.reader.read().catch(() => badArchive());
+      const { done, value } = await this.reader.read().catch((err) => {
+        if (err instanceof HTTPException) throw err;
+        badArchive();
+      });
       if (done) return null;
       this.rest = value as Uint8Array<ArrayBuffer>;
     }
     const part = this.rest.subarray(0, max);
     this.rest = this.rest.subarray(part.length);
     this.position += part.length;
+    if (this.position > this.limit) throw new HTTPException(413, { message: "数据超过大小上限" });
     return part;
   }
   async read(length: number, short = false) {

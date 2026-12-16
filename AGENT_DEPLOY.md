@@ -32,7 +32,7 @@ pnpm exec cf zones list --status active --per-page 50 --page 1
 ```
 
 读完所有分页，列出所属账号和域名，让用户选一个专用 Zone。确认管理台子域名（默认 `drop`）和预览前缀（默认 `p-`，可留空）。
-展示一个实际预览地址并提醒用户，预览内容对外公开。域名和标签使用小写 ASCII 或 Punycode。
+展示一个实际预览地址并提醒用户，未启用密码的预览对外公开。域名和标签使用小写 ASCII 或 Punycode。
 有多个账号时同时核对 Zone 所属账号和当前身份，将该账号的 ID 写到配置顶层 `accountId`。
 把查询得到的值代入下例。不要要求用户手填环境文件。
 
@@ -72,7 +72,10 @@ pnpm exec cf r2 buckets create --name openhtml-sites
 pnpm exec cf d1 create --name openhtml-db
 DB_ID='替换为 D1 UUID'
 pnpm exec cf d1 query "$DB_ID" --sql "$(cat migrations/0001_init.sql)"
+pnpm exec cf d1 query "$DB_ID" --sql "$(cat migrations/0002_versions.sql)"
 ```
+
+旧实例先按 [迁移与回退指南](docs/UPGRADE.md) 核对备份和停写窗口，升级现有 0001 库只执行 0002。保留管理域名及临时访问域名路由。
 
 仅在新实例上写入用户确认的值。旧实例先查询当前设置，避免每次升级重置它们。
 
@@ -177,5 +180,5 @@ esac
 printf '管理台 https://%s\n预览 %s\n' "$HOST" "$preview"
 ```
 
-交付时提醒管理员，当前分享链接公开可读，设备配对只控制发布权限。保持 R2 存储桶私有，避免绕过平台的有效期和删除检查。验收只用无敏感内容的测试页。
+交付时提醒管理员，默认分享链接公开可读，密码保护需在发布时选择，设备配对只控制发布权限。保持 R2 存储桶私有，避免绕过平台的有效期和删除检查。验收只用无敏感内容的测试页。
 报告实际可访问的 URL、有效期、设备和 Skill 状态、定时任务是否启用，以及任何未完成的 DNS 或账号操作。

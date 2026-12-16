@@ -1,12 +1,16 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import schema from "../../../migrations/0001_init.sql?raw";
+import versions from "../../../migrations/0002_versions.sql?raw";
 
-// D1.exec splits on newlines. Prepare complete statements instead, only on a fresh DB.
-export async function bootstrap(db: D1Database) {
-  const sql = schema
+// Replaying both migrations is safe for an empty DB and a v1 snapshot.
+export function statements(sql: string) {
+  return sql
     .replace(/^--.*$/gm, "")
     .split(";")
     .map((s) => s.trim())
     .filter(Boolean);
-  await db.batch(sql.map((statement) => db.prepare(statement)));
+}
+
+export async function bootstrap(db: D1Database) {
+  await db.batch([schema, versions].flatMap(statements).map((statement) => db.prepare(statement)));
 }

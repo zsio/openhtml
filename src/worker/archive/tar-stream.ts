@@ -1,3 +1,4 @@
+import { tooLarge, type Limits } from "./limits";
 import { MIB } from "../../shared/constants";
 import { Cursor } from "./reader";
 import { badArchive, cleanPath } from "./sanitize";
@@ -48,8 +49,9 @@ function parsePax(data: Uint8Array): Pax {
   return values;
 }
 
-export async function extractTar(stream: ReadableStream<Uint8Array>, write: WriteFile) {
-  const cursor = new Cursor(stream);
+export async function extractTar(stream: ReadableStream<Uint8Array>, write: WriteFile, limits: Limits) {
+  const cursor = new Cursor(stream, Math.min(513 * MIB, limits.expanded + 8 * MIB));
+  let entries = 0;
   let globals: Pax = {};
   let local: Pax = {};
   let total = 0;
@@ -66,6 +68,7 @@ export async function extractTar(stream: ReadableStream<Uint8Array>, write: Writ
           if (tail.length < 8192) return cursor.position;
         }
       }
+      if (++entries > 8192) tooLarge();
       const checksum = octal(header.subarray(148, 156));
       header.fill(32, 148, 156);
       let sum = 0;
@@ -85,6 +88,7 @@ export async function extractTar(stream: ReadableStream<Uint8Array>, write: Writ
         local = {};
         if (pax.size !== undefined) size = Number(pax.size);
         total += size;
+        if (total > limits.expanded || size > limits.file) tooLarge();
         if (!Number.isSafeInteger(size) || size < 0 || total > 512 * MIB)
           badArchive("TAR 解包大小无效或超过 512 MiB");
         // A truncated fallback name can end in the middle of a UTF-8 character.

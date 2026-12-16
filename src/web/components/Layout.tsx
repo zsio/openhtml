@@ -6,7 +6,7 @@ import { api, queryClient } from "../api-client";
 import { Brand, ErrorText } from "./ui";
 
 const navigation = [
-  { to: "/", icon: Globe, label: "站点" },
+  { to: "/", icon: Globe, label: "网页" },
   { to: "/devices", icon: Laptop, label: "设备" },
   { to: "/settings", icon: Settings2, label: "设置" },
 ] as const;

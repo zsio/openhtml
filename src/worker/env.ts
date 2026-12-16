@@ -12,6 +12,12 @@ export interface Env {
 export type Principal = { kind: "admin" } | { kind: "device"; id: string; name: string };
 export type AppEnv = {
   Bindings: Env;
-  Variables: { settings: Settings; storage: StorageAdapter; principal: Principal; url: URL };
+  Variables: {
+    scanner?: import("./archive/scanner").Scanner;
+    settings: Settings;
+    storage: StorageAdapter;
+    principal: Principal;
+    url: URL;
+  };
 };
 export type AppContext = Context<AppEnv>;

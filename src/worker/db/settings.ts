@@ -27,9 +27,12 @@ export const settingsSchema = z.strictObject({
 });
 
 export async function loadSettings(db: D1Database): Promise<Settings> {
-  const read = () => db.prepare("SELECT key, value FROM settings").all<{ key: string; value: string }>();
+  const read = () =>
+    db
+      .prepare("SELECT key, value FROM settings JOIN policies ON policies.id=1")
+      .all<{ key: string; value: string }>();
   const rows = await read().catch(async (error) => {
-    if (!String(error).includes("no such table: settings")) throw error;
+    if (!/no such table: (settings|policies)/.test(String(error))) throw error;
     await bootstrap(db);
     return read();
   });
@@ -43,13 +46,14 @@ export async function loadSettings(db: D1Database): Promise<Settings> {
 }
 
 export async function updateSettings(db: D1Database, values: Settings) {
-  await db.batch(
-    Object.entries(values).map(([key, value]) =>
+  await db.batch([
+    db.prepare("UPDATE policies SET revision=revision+1"),
+    ...Object.entries(values).map(([key, value]) =>
       db
         .prepare("UPDATE settings SET value = ?, updated_at = ? WHERE key = ?")
         .bind(String(value), Date.now(), key),
     ),
-  );
+  ]);
 }
 
 // Only authenticated administrators on the host selected by the gateway can
@@ -74,6 +78,7 @@ export function adminHost(s: Settings) {
 export function validSlug(slug: string, s: Settings) {
   return (
     SLUG.test(slug) &&
+    !/^ohv-[a-f0-9]{32}$/.test(slug) &&
     !RESERVED.has(slug) &&
     slug !== s.admin_subdomain &&
     s.preview_prefix + slug !== s.admin_subdomain

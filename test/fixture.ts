@@ -14,9 +14,9 @@ export const json = (body: object): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-export function fixture() {
+export function fixture(scanner?: import("../src/worker/archive/scanner").Scanner) {
   const storage = new MemoryStorage();
-  const app = createApp(() => storage);
+  const app = createApp(() => storage, scanner);
   let mf: Miniflare;
   let env: Env;
   const jobs: Promise<unknown>[] = [];
@@ -55,7 +55,12 @@ export function fixture() {
     await drain();
     storage.objects.clear();
     await env.DB.batch([
-      ...["devices", "device_codes", "sites", "garbage"].map((name) => env.DB.prepare("DELETE FROM " + name)),
+      ...["devices", "device_codes", "sites", "garbage", "uploads"].map((name) =>
+        env.DB.prepare("DELETE FROM " + name),
+      ),
+      env.DB.prepare(
+        "UPDATE policies SET retain=3,cache='revalidate',max_files=500,max_file_mb=20,max_expanded_mb=100",
+      ),
       env.DB.prepare("UPDATE settings SET value='example.com' WHERE key='base_domain'"),
       env.DB.prepare("UPDATE settings SET value='p-' WHERE key='preview_prefix'"),
       env.DB.prepare("UPDATE settings SET value='7d' WHERE key='default_ttl'"),
@@ -82,5 +87,33 @@ export function fixture() {
       .bind(id, "computer " + id, await sha256(id), "test…", Date.now())
       .run();
   }
-  return { storage, db, request, device, drain };
+  return { storage, db, request, device, drain, bucket: () => env.BUCKET };
+}
+
+export function client(request: ReturnType<typeof fixture>["request"], token = admin) {
+  const command = (action: string, values: object = {}) =>
+    request("/_deploy", {
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ...values }),
+    });
+  const upload = (id: string, body: BodyInit) =>
+    request("/_deploy", {
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/octet-stream", "X-Upload-Id": id },
+      body,
+    });
+  const update = async (slug: string, body: BodyInit) => {
+    const lookup = await command("sites.get", { slug });
+    if (!lookup.ok) return lookup;
+    const { data } = await lookup.json();
+    const prep = await command("publish.prepare", {
+      site_id: data.site_id,
+      if_revision: data.revision,
+      overwrite: true,
+    });
+    if (!prep.ok) return prep;
+    return upload((await prep.json()).data.upload_id, body);
+  };
+  return { command, upload, update };
 }

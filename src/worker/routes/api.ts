@@ -8,7 +8,7 @@ import type { Device, PairRequest, Settings } from "../../shared/types";
 import { equal, randomHex, randomId, session, sha256 } from "../auth/crypto";
 import { authenticate, setSession } from "../auth/middleware";
 import { adminHost, initializeDomain, settingsSchema, updateSettings, validSlug } from "../db/settings";
-import { describe, findSite, type SiteRow } from "../db/sites";
+import { describe, expired, findSite, siteQuery, type SiteRow } from "../db/sites";
 import type { AppEnv } from "../env";
 import { checkSlug, destroy, expiry, publish } from "./deploy";
 
@@ -125,14 +125,17 @@ export const api = new Hono<AppEnv>()
     if (next.base_domain === "localhost" && c.var.url.hostname !== "localhost")
       return c.json({ error: "生产环境不能切换到 localhost" }, 400);
     const { results } = await c.env.DB.prepare("SELECT slug FROM sites").all<{ slug: string }>();
-    if (results.some(({ slug }) => !validSlug(slug, next)))
+    if (
+      results.some(({ slug }) => !validSlug(slug, next)) ||
+      next.admin_subdomain.startsWith(next.preview_prefix + "ohv-")
+    )
       return c.json({ error: "管理域名与现有站点冲突" }, 409);
     await updateSettings(c.env.DB, next);
     return c.json({ host: adminHost(next) });
   })
   .get("/sites", admin, async (c) => {
     const { results } = await c.env.DB.prepare(
-      "SELECT * FROM sites WHERE is_pinned=1 OR expires_at IS NULL OR expires_at>? ORDER BY updated_at DESC",
+      siteQuery + " WHERE is_pinned=1 OR expires_at IS NULL OR expires_at>? ORDER BY updated_at DESC",
     )
       .bind(Date.now())
       .all<SiteRow>();
@@ -158,22 +161,31 @@ export const api = new Hono<AppEnv>()
       const data = c.req.valid("json");
       const db = c.env.DB;
       const ttl = c.var.settings.default_ttl;
-      const result =
+      const current = await findSite(db, slug);
+      if (!current) return c.json({ error: "站点不存在" }, 404);
+      if (expired(current)) return c.json({ error: "网页已过期" }, 410);
+      if ("is_pinned" in data && (current.is_locked || current.suspended))
+        return c.json({ error: "站点已锁定或停用" }, 423);
+      const where =
+        " WHERE slug=? AND EXISTS(SELECT 1 FROM profiles WHERE slug=sites.slug AND site_id=? AND revision=?)";
+      const args = [slug, current.site_id, current.revision];
+      const [result] = await db.batch([
         "is_locked" in data
-          ? await db
-              .prepare("UPDATE sites SET is_locked=? WHERE slug=?")
-              .bind(Number(data.is_locked), slug)
-              .run()
-          : await db
-              .prepare("UPDATE sites SET is_pinned=?,expires_at=? WHERE slug=?")
+          ? db.prepare("UPDATE sites SET is_locked=?" + where).bind(Number(data.is_locked), ...args)
+          : db
+              .prepare("UPDATE sites SET is_pinned=?,expires_at=?" + where)
               .bind(
                 Number(data.is_pinned),
                 data.is_pinned ? null : expiry(ttl === "never" ? "7d" : ttl, Date.now()),
-                slug,
-              )
-              .run();
+                ...args,
+              ),
+        db
+          .prepare("UPDATE profiles SET revision=revision+1 WHERE site_id=? AND revision=?")
+          .bind(current.site_id, current.revision),
+      ]);
       const row = await findSite(db, slug);
-      if (!result.meta.changes || !row) return c.json({ error: "站点不存在" }, 404);
+      if (!result?.meta.changes || !row || row.site_id !== current.site_id)
+        return c.json({ error: "网页已变更，请刷新" }, 409);
       return c.json(describe(c, row));
     },
   )

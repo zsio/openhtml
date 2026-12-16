@@ -1,3 +1,5 @@
+import { challenge } from "../auth/visitor";
+import type { SiteRow } from "../db/sites";
 import { contentType } from "../../shared/constants";
 import { directory, expired, findSite, removeSite } from "../db/sites";
 import type { AppContext } from "../env";
@@ -17,14 +19,28 @@ export function notice(status: 404 | 410) {
   );
 }
 
-export async function preview(c: AppContext, slug: string) {
+export async function preview(c: AppContext, slug: string, granted?: SiteRow) {
   if (c.req.method !== "GET" && c.req.method !== "HEAD") return notice(404);
-  const row = await findSite(c.env.DB, slug);
-  if (!row) return notice(404);
+  const row = granted ?? (await findSite(c.env.DB, slug));
+  if (!row || row.suspended) return notice(404);
   if (expired(row)) {
-    c.executionCtx.waitUntil(removeSite(c.env.DB, c.var.storage, row, "expired"));
+    c.executionCtx.waitUntil(removeSite(c.env.DB, row, "expired"));
     return notice(410);
   }
+  if (row.password_hash && !granted) return challenge(c, row);
+  const cache = granted
+    ? "no-store"
+    : (row.cache ?? (await c.env.DB.prepare("SELECT cache FROM policies").first<string>("cache")));
+  const seconds = Math.min(
+    Number(cache),
+    row.expires_at === null ? Infinity : Math.floor((row.expires_at - Date.now()) / 1000),
+  );
+  const policy =
+    cache === "no-store"
+      ? "private, no-store"
+      : seconds > 0 && Number.isFinite(seconds)
+        ? `public, max-age=${seconds}`
+        : "no-cache";
   let path;
   try {
     path = decodeURIComponent(c.var.url.pathname).replace(/^\/+|\/+$/g, "");
@@ -45,18 +61,26 @@ export async function preview(c: AppContext, slug: string) {
     const headers = new Headers({
       "Content-Type": type,
       ETag: file.etag,
-      "Cache-Control": type.startsWith("text/html") ? "no-cache" : "public, max-age=3600",
+      "Cache-Control": policy,
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff",
       Vary: "Accept",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy":
+        "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'self'",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+      "Cross-Origin-Resource-Policy": "same-origin",
     });
-    const cached = c.req
-      .header("If-None-Match")
-      ?.split(",")
-      .some((v) => {
-        const tag = v.trim().replace(/^W\//, "");
-        return tag === "*" || tag === file.etag;
-      });
+    if (type === "application/pdf") headers.set("Content-Disposition", "attachment");
+    const cached =
+      cache !== "no-store" &&
+      c.req
+        .header("If-None-Match")
+        ?.split(",")
+        .some((v) => {
+          const tag = v.trim().replace(/^W\//, "");
+          return tag === "*" || tag === file.etag;
+        });
     if (cached || c.req.method === "HEAD") await file.body.cancel();
     if (cached) return new Response(null, { status: 304, headers });
     headers.set("Content-Length", String(file.size));

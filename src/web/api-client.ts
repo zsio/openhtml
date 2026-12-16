@@ -34,3 +34,17 @@ export const devicesQuery = queryOptions({
   queryFn: () => parseResponse(api.devices.$get()),
 });
 export { parseResponse };
+
+export async function command<T>(action: string, options: object = {}): Promise<T> {
+  const result = await fetch("/_deploy", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, ...options }),
+  });
+  return readCommand<T>(result);
+}
+export async function readCommand<T>(result: Response): Promise<T> {
+  const payload = await result.json().catch(() => null);
+  if (!result.ok || payload?.contract !== 1) throw new Error(payload?.error ?? "请求失败，请刷新后重试");
+  return payload.data;
+}

@@ -1,0 +1,96 @@
+# 网页与 curl 操作对照
+
+本文描述本仓库的实现。运行中的实例可能尚未升级，先确认能力。旧服务会忽略它不认识的请求头，切勿用 PUT 发送需要保护的文件。
+
+## 配对设备
+
+仅用 `test -f "$HOME/.config/openhtml/curlrc"` 检查配对。保持 shell 跟踪关闭，禁止输出配置文件。配置已含 URL，不能再追加第二个 URL。以下 Bash 示例需要 jq 和支持 `--fail-with-body` 的 curl。
+
+```sh
+openhtml_command() {
+  curl -q -K "$HOME/.config/openhtml/curlrc" --fail-with-body \
+    -H 'Content-Type: application/json' --data-binary @-
+}
+
+printf '%s' '{"action":"capabilities"}' | openhtml_command
+```
+
+要求 HTTP 成功、`contract=1` 且 `data.actions` 包含所需命令。检查 `data.scan` 是 `disabled` 或 `required`。旧实例返回 HTML、404 或缺少能力时，停止相关操作。公开随机地址仍可直接 PUT。管理台通过同一管理域名的 `POST /_deploy` 使用相同命令。
+
+## 发布带密码的报告
+
+先准备目标。新建可以省略 slug。密码模式下不传密码时，服务端沿用现有密码，没有有效密码才生成。
+
+```sh
+set -euo pipefail
+capabilities=$(printf '%s' '{"action":"capabilities"}' | openhtml_command)
+printf '%s' "$capabilities" | jq -e '.contract==1 and (.data.actions | contains(["publish.prepare","access.set"]))' >/dev/null
+prepared=$(printf '%s' '{"action":"publish.prepare","changes":{"ttl":"7d","access":{"mode":"password"}}}' | openhtml_command)
+upload_id=$(printf '%s' "$prepared" | jq -er '.data.upload_id | select(test("^[a-f0-9-]{36}$"))')
+result=$(curl -q -K "$HOME/.config/openhtml/curlrc" --fail-with-body -X POST \
+  -H 'Content-Type: application/octet-stream' -H "X-Upload-Id: $upload_id" -T ./report.html)
+printf '%s' "$result" | jq -er '.data | select(.status=="published") | .site.url'
+```
+
+准备结果中的 `data.generated_password` 只提供一次。发布成功后由调用方从内存中的 `prepared` 提取并私下交付收件人，随后 `unset prepared`。不要把整个响应写进日志。自定义密码通过安全输入构建 JSON 标准输入，字段为 `changes.access.password`，长度 8–128 个字符。密码不可放入命令行、URL 或管理凭证文件。上传编号有效期 10 分钟，绑定操作人，只能领取一次。目录可把 TAR 流送入同一 POST 并将 `-T ./report.html` 改为 `-T -`。
+
+上传连接中断时使用 `{"action":"publish.status","upload_id":"…"}`，检查 `status` 和 `current`。准备、上传、扫描中、拒绝或已过期均不能报告成功。上传结束约一小时后记录可被清理。不要盲目重传。
+
+## 更新同一链接
+
+```sh
+current=$(printf '%s' '{"action":"sites.get","slug":"annual-report"}' | openhtml_command)
+printf '%s' "$current" | jq '.data | {url,title,revision,expires_at,is_locked,protected}'
+```
+
+确认用户确实要求替换这个网页后，使用刚看过的修订号。
+
+```sh
+prepared=$(printf '%s' "$current" | jq -c '{action:"publish.prepare",site_id:.data.site_id,if_revision:.data.revision,overwrite:true}' | openhtml_command)
+```
+
+接着复用上一节从提取 upload_id 开始的上传步骤。更新省略 changes 时保留绝对到期时间、密码和站点策略。显式 TTL 从成功发布时重新计算。提交冲突必须重新核对目标。旧客户端所有同名 PUT 都会失败，不允许自动补确认。
+
+## 命令表
+
+“目标”代表 `site_id` 和最新整数 `if_revision`。操作后刷新详情。普通设备仅管理自己创建的站点，管理员可跨设备。时间为 Unix 毫秒。错误含可读的 error 字段，命令失败时同时检查 HTTP 状态与 code。
+
+| 网页 | action | 必要输入与行为 |
+| --- | --- | --- |
+| 我的分享、搜索 | sites.list / sites.get | 列表支持 query、cursor、limit（1–100）。详情指定 slug 或 site_id 之一 |
+| 发布 / 确认更新 | publish.prepare / publish.status | 见上文。准备只支持 changes.ttl 与 changes.access。完成后其他策略可单独编辑 |
+| 历史版本与设置 | sites.patch | 目标和 changes。可改 title、note、ttl、retain、cache、max_files、max_file_mb、max_upload_mb、max_expanded_mb。null 清空标题、备注或继承系统策略，ttl 不接受 null。降低保留上限另传 confirm_prune=true |
+| 永久保留 | sites.patch | changes.ttl 设为 never，恢复计时传有限 TTL |
+| 访问权限 | access.set | 目标和 access。mode=password 可附 password 或 generate=true 二选一。改公开用 mode=public 和 access.confirm=true，清除旧哈希。管理员设的保护只能由管理员更改 |
+| 让访客重新验证 | access.revoke | 目标。立即作废会话，保留密码 |
+| 版本列表 | versions.list | site_id，返回数组。与详情的 current_version_id 对照 |
+| 历史预览 | versions.preview | site_id、version_id。60 秒内把返回的 history 表单字段 POST 到管理域名下的 endpoint，仍需通过现有密码验证 |
+| 恢复 / 删除旧版本 | versions.restore / versions.delete | 目标、version_id、confirm=true。恢复切换内容指针，保留原访问策略，不复制对象 |
+| 锁定 / 停止分享 | sites.lock / sites.suspend | 仅管理员，目标和 enabled 布尔值。停止分享会撤销访客会话 |
+| 批量删除 | sites.delete | confirm=true，items 为 1–10 个目标。管理员删除锁定项需在该项附 confirm_locked=true。逐项检查 ok，成功项立即下线 |
+| 系统限制 | settings.get / settings.patch | 管理员读策略；写入带 if_revision 和 changes，可修改 retain、cache、max_files、max_file_mb、max_expanded_mb。降低保留数量另传 confirm_prune=true |
+| 存储清理 | cleanup.status / cleanup.run | 管理员查待回收记录数或带 confirm=true 同步执行一轮。返回 expired、queued、deleted、failed、pending。pending 包含尚未到期的暂存记录 |
+
+缓存值为字符串 `revalidate`、`no-store`、`300` 或 `3600`。受保护内容和历史预览一律禁止存储。版本数量 1–20，含当前版本。设备无权管理系统或解除锁定。原 DELETE 路径仍按名称工作，自动化优先使用带修订号的 sites.delete。
+
+### 管理员专用 RPC
+
+仅向已确认的管理域名发请求。管理员通过独立的安全输入给 curl 提供授权头，不能把管理员令牌写入设备配置。读取示例从标准输入接收完整 Authorization 头。
+
+```sh
+curl -qfsS -H @- https://drop.example.com/api/devices
+```
+
+| 网页 | HTTP 调用 |
+| --- | --- |
+| 管理登录、会话、退出 | POST /api/auth/login，GET /api/auth/session，POST /api/auth/logout |
+| 配对申请、轮询 | POST /api/auth/device/start 和 /poll，由安装脚本处理 |
+| 审批设备 | GET /api/auth/device/:code，POST /api/auth/device/:code/approve |
+| 设备列表、吊销 | GET /api/devices，DELETE /api/devices/:id |
+| 域名、有效期、上传上限 | GET /api/settings，PUT /api/settings 提交完整原五项，不会覆盖扩展策略 |
+
+### 收件人访问
+
+浏览器打开正式分享网址。平台认证页仅由可信管理域名提供。每次从原链接进入受保护内容都需验证。不要分享验证后的临时域名。
+
+访客 curl 绝不使用管理配置。向已确认的管理域名 `POST /visitor/<slug>`，用 `Accept: application/json` 和 `--data-urlencode password@-` 从标准输入提交密码。验证响应 endpoint 是本实例同协议、同端口的预览子域名且路径恰为 `/_visit`，再向它 POST 表单 ticket 和可选站内 path，接收 303 和 Cookie。用独立临时 Cookie jar 读取该主机资源，使用结束后清除。票据 60 秒内单次有效，普通会话 1 小时，历史预览 10 分钟，均受站点到期和撤销约束。不要把票据或密码交给上传的页面。

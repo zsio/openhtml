@@ -10,16 +10,15 @@ Publishing an HTML page, static build, ZIP, TAR or gzip TAR requires only curl a
 
 ### Product decisions for future work
 
-Read [the task plan](docs/ROADMAP.md) for dependencies, acceptance criteria and unresolved choices.
+Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](docs/COMMANDS.md) for shipped interfaces. [T01](docs/T01-API.md) records design proposals and test cases.
 [README.md](README.md) and the running service define available behavior. Never advertise planned flags or protection as shipped.
 
 - Give every user operation a dashboard path and a documented curl path with equivalent authorization, results and errors.
   Share server-side rules. Keep device privileges scoped. Update the publishing skill and served `/llms.txt` with each contract change.
-- A requested name alone never authorizes replacement. The current gateway can overwrite an unlocked site without a second flag.
-  Until the new contract ships, prefer a generated URL and establish update intent before targeting an existing name.
-- Target explicit overwrite confirmation, configurable retention (default three versions) and global cache defaults with site overrides.
-- Today previews are public. Never publish confidential material under the assumption that admin login protects readers.
-  Future visitor authentication must cover all resources before storage reads, fallback and cache validation.
+- A requested name alone never authorizes replacement. All PUT aliases are create-only. Updates require publish.prepare, site_id, if_revision and overwrite=true. Never retry a conflict as an overwrite.
+- Preserve explicit overwrite confirmation, configurable retention (default three versions) and global cache defaults with site overrides.
+- Previews default to public. Never publish confidential material under the assumption that admin login protects readers.
+  Visitor authentication must cover all resources before storage reads, fallback and cache validation.
 - Treat uploads as untrusted static content. Never run uploaded code on the server. Bound actual input, extracted bytes,
   file count and individual file size. Distinguish validation from malware scanning. Keep unpublished versions private.
 - Use plain language for creators. Keep advanced settings out of the basic share flow and check real presentations on mobile.
@@ -47,6 +46,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies, acceptance criteria and 
 - `vitest.config.ts` keeps tests separate from the dev server. `tsconfig.json` enables strict checking.
 - `migrations/0001_init.sql` creates `sites`, `devices`, `device_codes`, `settings` and `garbage`.
 - `src/shared/constants.ts` owns TTL options, DNS limits, reserved names, MIME and UTF-8 policy.
+- `migrations/0002_versions.sql` adds profiles, immutable version history, policies, upload intents, visits and attempt counters. See [upgrade notes](docs/UPGRADE.md).
 - `src/shared/types.ts` carries the public site, device, pairing and settings shapes.
 
 ### Worker
@@ -68,6 +68,10 @@ Read [the task plan](docs/ROADMAP.md) for dependencies, acceptance criteria and 
 - `src/worker/archive/gzip.ts` validates ISIZE while permitting macOS bsdtar stdout padding.
 - `src/worker/archive/zip.ts` enforces compressed and expanded size limits before fflate extraction.
 - `src/worker/archive/sanitize.ts` rejects unsafe paths, filters metadata and finds a common wrapper.
+- `src/worker/routes/commands.ts` serves POST /_deploy for the admin SPA and paired curl. Keep authorization and revision checks shared.
+- `src/worker/auth/visitor.ts` owns password challenges, isolated temporary hosts, history and one-time tickets.
+- `src/worker/archive/limits.ts` and `scanner.ts` enforce file policy and optional fail-closed scanning.
+- `src/web/components/SiteOptions.tsx` contains version, access, cleanup and policy controls.
 - `src/worker/routes/preview.ts` handles per-site GET/HEAD, SPA fallback, conditional responses and 410.
 - `src/worker/routes/deploy.ts` handles PUT/DELETE, ownership, locks and version staging.
 - `src/worker/routes/api.ts` defines the management RPC contract, pairing and credential revocation.
@@ -86,6 +90,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies, acceptance criteria and 
 - `test/fixture.ts` provides isolated D1 and request fixtures. `test/auth.test.ts` covers sessions and pairing.
 - `test/deploy.test.ts` covers routing, ownership, expiration, concurrency and preview semantics.
 - `test/tar-stream.test.ts` covers fragmented archives, paths and limits.
+- `test/{migration,versions,visitor,cleanup,scanner}.test.ts` cover upgrade, permission and lifecycle cases.
 - `test/runtime.test.ts` exercises the Worker in workerd with emulated D1 and R2.
 
 ## 4. Non-negotiable invariants

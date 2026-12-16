@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowUpFromLine,
   CheckCircle2,
@@ -11,8 +11,8 @@ import {
   LoaderCircle,
   X,
 } from "lucide-react";
-import type { Settings } from "../../shared/types";
-import { api, parseResponse, queryClient } from "../api-client";
+import type { Settings, Site } from "../../shared/types";
+import { command, readCommand, sitesQuery, queryClient } from "../api-client";
 import { fromDrop, fromPicker, pack, type UploadFile } from "../files";
 import { CopyButton, ErrorText, sizeText, TtlOptions } from "./ui";
 
@@ -53,20 +53,61 @@ export function Uploader({ settings }: { settings: Settings }) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<Error>();
   const [slug, setSlug] = useState("");
+  const [mode, setMode] = useState("");
+  const [password, setPassword] = useState("");
   const [ttl, setTtl] = useState("");
   const local = location.hostname === "localhost";
+  const sites = useQuery(sitesQuery);
+  const features = useQuery({
+    queryKey: ["capabilities"],
+    queryFn: () => command<{ scan: string }>("capabilities"),
+  });
+  const existing = sites.data?.find((item) => item.slug === slug);
   const upload = useMutation({
-    mutationFn: () =>
-      parseResponse(
-        api.sites.$put(
-          {
-            query: { slug: slug || undefined, ttl: ttl || settings.default_ttl },
-          },
-          { init: { body: pack(files) } },
-        ),
-      ),
+    gcTime: 0,
+    mutationFn: async () => {
+      const capabilities = await command<{ actions: string[] }>("capabilities");
+      if (
+        !capabilities.actions.includes("publish.prepare") ||
+        (mode && !capabilities.actions.includes("access.set"))
+      )
+        throw new Error("服务端尚未支持所需的发布方式");
+      const target = existing
+        ? { site_id: existing.site_id, if_revision: existing.revision, overwrite: true }
+        : { slug: slug || undefined };
+      const access =
+        mode === "custom"
+          ? { mode: "password", password }
+          : mode === "random"
+            ? { mode: "password", generate: true }
+            : undefined;
+      const prep = await command<{ upload_id: string; generated_password?: string }>("publish.prepare", {
+        ...target,
+        changes: { ttl: ttl || undefined, access },
+      });
+      const body = pack(files);
+      const result = await fetch("/_deploy", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-Upload-Id": prep.upload_id },
+        body,
+      }).catch(() => null);
+      const outcome =
+        result && result.status < 500
+          ? await readCommand<{ status: string; site: Site }>(result)
+          : await command<{ status: string; site: Site; current: boolean }>("publish.status", {
+              upload_id: prep.upload_id,
+            });
+      if ("current" in outcome && !outcome.current) throw new Error("发布状态已变化，请刷新核对");
+      if (outcome.status !== "published") throw new Error("尚未发布，请稍后查看");
+      return {
+        ...outcome.site,
+        sharePassword: prep.generated_password ?? (mode === "custom" ? password : undefined),
+      };
+    },
     onSuccess: async () => {
       setFiles([]);
+      setMode("");
+      setPassword("");
       setSlug("");
       setTtl("");
       await queryClient.invalidateQueries({ queryKey: ["sites"] });
@@ -86,8 +127,16 @@ export function Uploader({ settings }: { settings: Settings }) {
         className="card upload"
         onSubmit={(e) => {
           e.preventDefault();
-          if (first) upload.mutate();
-          else single.current?.click();
+          if (first) {
+            if (
+              existing &&
+              !window.confirm(
+                `确认更新 ${existing.url}？上次更新时间 ${new Date(existing.updated_at).toLocaleString()}。旧版本将按保留上限清理。`,
+              )
+            )
+              return;
+            upload.mutate();
+          } else single.current?.click();
         }}
       >
         <div
@@ -172,7 +221,7 @@ export function Uploader({ settings }: { settings: Settings }) {
         <fieldset className="options" disabled={upload.isPending}>
           <div>
             <label htmlFor="slug">
-              子域名 <span className="optional">选填</span>
+              自定义网址 <span className="optional">选填</span>
             </label>
             <div className="field slug-field">
               {!local && <span>{settings.preview_prefix}</span>}
@@ -190,21 +239,70 @@ export function Uploader({ settings }: { settings: Settings }) {
           </div>
           <div>
             <label htmlFor="ttl">有效期</label>
-            <select id="ttl" value={ttl || settings.default_ttl} onChange={(e) => setTtl(e.target.value)}>
+            <select
+              id="ttl"
+              value={ttl || (existing ? "" : settings.default_ttl)}
+              onChange={(e) => setTtl(e.target.value)}
+            >
+              {existing && <option value="">沿用原到期时间</option>}
               <TtlOptions />
             </select>
           </div>
-          <button className="btn primary" disabled={!first || upload.isPending}>
+          <div className="col-span-full">
+            <label htmlFor="access">访问权限</label>
+            <select
+              id="access"
+              value={mode}
+              onChange={(e) => {
+                setMode(e.target.value);
+                setPassword("");
+              }}
+            >
+              <option value="">{existing?.protected ? "保留原密码" : "获得链接即可查看"}</option>
+              <option value="random">需要密码 · 随机生成</option>
+              <option value="custom">需要密码 · 自己设置</option>
+            </select>
+            {mode === "custom" && (
+              <input
+                aria-label="设置访问密码"
+                type="password"
+                autoComplete="new-password"
+                className="mt-2"
+                minLength={8}
+                maxLength={128}
+                required
+                placeholder="至少 8 个字符"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            )}
+          </div>
+          <button
+            className="btn primary"
+            disabled={!first || upload.isPending || existing?.is_locked || existing?.suspended}
+          >
             {upload.isPending ? (
               <LoaderCircle size={17} className="animate-spin" />
             ) : (
               <ArrowUpFromLine size={17} />
             )}
-            {upload.isPending ? "正在发布…" : "发布站点"}
+            {upload.isPending
+              ? "正在发布…"
+              : existing?.is_locked
+                ? "已锁定"
+                : existing?.suspended
+                  ? "已停用"
+                  : existing
+                    ? "确认更新网页"
+                    : "发布并分享"}
           </button>
         </fieldset>
       </form>
-      <ErrorText error={error ?? upload.error} />
+      <p className="muted mt-2">
+        {features.data?.scan === "required" ? "已要求安全扫描" : "未启用病毒扫描"} ·
+        仅分享可信文件，图片和脚本请随网页上传。
+      </p>
+      <ErrorText error={error ?? upload.error ?? features.error} />
       {upload.data && (
         <div className="success">
           <CheckCircle2 size={17} />
@@ -213,7 +311,26 @@ export function Uploader({ settings }: { settings: Settings }) {
             {upload.data.url}
             <ExternalLink size={14} />
           </a>
-          <CopyButton value={upload.data.url} />
+          {upload.data.sharePassword && (
+            <span className="break-all">
+              访问密码 <strong>{upload.data.sharePassword}</strong>（仅显示一次）
+            </span>
+          )}
+          {upload.data.protected && !upload.data.sharePassword && <span>沿用原密码</span>}
+          <span>
+            {upload.data.expires_at ? new Date(upload.data.expires_at).toLocaleString() + " 到期" : "永久"}
+          </span>
+          <CopyButton
+            label="复制分享信息"
+            value={[
+              upload.data.title,
+              upload.data.url,
+              upload.data.sharePassword && "访问密码 " + upload.data.sharePassword,
+              upload.data.expires_at && "有效期至 " + new Date(upload.data.expires_at).toLocaleString(),
+            ]
+              .filter(Boolean)
+              .join("\n")}
+          />
           <button className="icon ml-auto" onClick={upload.reset} aria-label="关闭提示">
             <X />
           </button>

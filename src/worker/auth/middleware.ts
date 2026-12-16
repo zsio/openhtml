@@ -61,6 +61,8 @@ export const authenticate = (adminOnly = false) =>
   createMiddleware<AppEnv>(async (c, next) => {
     const principal = await identify(c);
     if (!principal) {
+      if (c.req.path === "/_deploy" && c.req.method === "POST")
+        return c.json({ contract: 1, code: "AUTH_REQUIRED", error: "请先登录或配对设备" }, 401);
       if (adminOnly) return c.json({ error: "请先登录管理台" }, 401);
       return c.text(
         `401 Unauthorized — OpenHTML

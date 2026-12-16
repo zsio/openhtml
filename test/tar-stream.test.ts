@@ -61,11 +61,11 @@ test("PAX global header applies to a following entry, directory and file chunks 
 });
 test("streams a large file and resumes at the next header", async () => {
   const { storage, root } = await upload(
-    await archive({ "dist/big.bin": "x".repeat(190073), "index.html": "next" }),
+    await archive({ "dist/big.txt": "x".repeat(190073), "index.html": "next" }),
     8219,
   );
   expect(root).toBe("");
-  expect(storage.objects.get("version/dist/big.bin")).toHaveLength(190073);
+  expect(storage.objects.get("version/dist/big.txt")).toHaveLength(190073);
   expect(new TextDecoder().decode(storage.objects.get("version/index.html"))).toBe("next");
   expect(commonRoot(new Set(["dist/a", "build/b"]))).toBe("");
 });
@@ -99,10 +99,51 @@ test("ZIP rejects traversal and limits chunked uploads without Content-Length", 
   const zip = zipSync({ "big.dat": new Uint8Array(1024 * 1024 + 1) }, { level: 0 });
   await expect(upload(zip, 8123, 1)).rejects.toMatchObject({
     status: 413,
-    message: expect.stringContaining("tar -czf -"),
   });
 });
 test("plain HTML sniffs a partial header and preserves multibyte characters", async () => {
   const { storage } = await upload(strToU8("你好，世界"), 1);
   expect(new TextDecoder().decode(storage.objects.get("version/index.html"))).toBe("你好，世界");
+});
+
+test.each([".env", "site/.git/config", "data.exe", "inner.zip", "secret.key"])(
+  "refuses %s before publishing",
+  async (name) => {
+    await expect(upload(await archive({ ["folder/" + name]: "sample" }))).rejects.toMatchObject({
+      status: 400,
+    });
+  },
+);
+test("ZIP validates checksums and actual decompressed length", async () => {
+  const zip = zipSync({ "index.html": strToU8("contents") });
+  const view = new DataView(zip.buffer);
+  const central = view.getUint32(zip.length - 6, true);
+  view.setUint32(22, 1, true);
+  view.setUint32(central + 24, 1, true);
+  await expect(upload(zip)).rejects.toThrow();
+  const stored = zipSync({ "index.html": strToU8("contents") }, { level: 0 });
+  stored[40] = 42;
+  await expect(upload(stored)).rejects.toThrow();
+});
+test("per-file, aggregate, count and input limits at exact boundaries", async () => {
+  const entries = { "index.html": "1234", "b.txt": "ab" };
+  const tar = await archive(entries);
+  for (const bytes of [
+    tar,
+    gzipSync(tar),
+    zipSync({ "index.html": strToU8("1234"), "b.txt": strToU8("ab") }),
+  ]) {
+    const limits = { file: 4, expanded: 6, files: 2, upload: bytes.length };
+    const run = (override: Partial<typeof limits>) =>
+      unpack(
+        new Request("http://localhost", { method: "PUT", body: new Uint8Array(bytes) }),
+        new MemoryStorage(),
+        "test/",
+        25,
+        { ...limits, ...override },
+      );
+    expect((await run({})).bytes).toBe(6);
+    for (const limit of [{ files: 1 }, { expanded: 5 }, { file: 3 }, { upload: bytes.length - 1 }])
+      await expect(run(limit)).rejects.toMatchObject({ status: 413 });
+  }
 });

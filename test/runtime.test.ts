@@ -68,9 +68,64 @@ test("workerd accepts bsdtar's padded gzip via a real R2 stream and rejects a tr
   const result = await upload(padded);
   expect(await result.text()).toBe("http://sample.localhost:5173\n");
   expect(await (await runtime.dispatchFetch("http://sample.localhost:5173/应用.js")).text()).toBe(js);
-  const broken = await upload(gzip.subarray(0, -5));
+  const command = async (action: string, params: object) =>
+    (
+      await runtime.dispatchFetch(host + "/_deploy", {
+        method: "POST",
+        headers: { authorization: "Bearer smoke", "content-type": "application/json" },
+        body: JSON.stringify({ action, ...params }),
+      })
+    ).json() as Promise<{ data: Record<string, string> }>;
+  const { data } = await command("sites.get", { slug: "sample" });
+  const prep = await command("publish.prepare", {
+    site_id: data.site_id,
+    if_revision: data.revision,
+    overwrite: true,
+  });
+  const broken = await runtime.dispatchFetch(host + "/_deploy", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer smoke",
+      "content-type": "application/octet-stream",
+      "x-upload-id": prep.data.upload_id!,
+    },
+    body: gzip.subarray(0, -5),
+  });
   expect(broken.status).toBe(400);
   expect(await (await runtime.dispatchFetch("http://sample.localhost:5173/")).text()).toBe("<h1>首页</h1>");
   expect(worker.assets.runWorkerFirst).toBe(true);
   expect((await runtime.dispatchFetch("http://sample.localhost:5173/mark.svg")).status).toBe(404);
+});
+
+test("workerd password preparation and shared link protect assets", async () => {
+  const command = async (data: object) =>
+    runtime.dispatchFetch(host + "/_deploy", {
+      method: "POST",
+      headers: { authorization: "Bearer smoke", "content-type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  const prep = await command({
+    action: "publish.prepare",
+    slug: "private-test",
+    changes: { access: { mode: "password" } },
+  });
+  expect(prep.status).toBe(200);
+  const { data } = (await prep.json()) as { data: { upload_id: string; generated_password: string } };
+  const response = await runtime.dispatchFetch(host + "/_deploy", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer smoke",
+      "content-type": "application/octet-stream",
+      "x-upload-id": data.upload_id,
+    },
+    body: "private sample",
+  });
+  expect(response.status).toBe(200);
+  expect((await runtime.dispatchFetch("http://private-test.localhost:5173/data.json")).status).toBe(401);
+  const auth = await runtime.dispatchFetch(host + "/visitor/private-test", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body: new URLSearchParams({ password: data.generated_password }).toString(),
+  });
+  expect(auth.status).toBe(200);
 });

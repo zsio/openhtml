@@ -1,3 +1,4 @@
+import { PolicyForm } from "../components/SiteOptions";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Save } from "lucide-react";
 import { MAX_ZIP_MB } from "../../shared/constants";
@@ -84,7 +85,7 @@ function Form({ values }: { values: Settings }) {
             </select>
           </div>
           <div>
-            <label htmlFor="max_upload_mb">ZIP 上传上限（MiB）</label>
+            <label htmlFor="max_upload_mb">上传上限（MiB）</label>
             <input
               id="max_upload_mb"
               name="max_upload_mb"
@@ -96,7 +97,7 @@ function Form({ values }: { values: Settings }) {
             />
           </div>
         </div>
-        <p className="muted">可设为 1–{MAX_ZIP_MB} MiB。更大的项目请用 TAR 流式上传。</p>
+        <p className="muted">可设为 1–{MAX_ZIP_MB} MiB。压缩包还需满足解包上限。</p>
       </section>
       <footer>
         <ErrorText error={save.error} />
@@ -121,6 +122,7 @@ export function SettingsPage() {
       <h1 className="mb-6">系统设置</h1>
       <ErrorText error={settings.error} />
       {settings.data && <Form values={settings.data} />}
+      <PolicyForm />
     </div>
   );
 }

@@ -32,11 +32,12 @@ and repeat the existence check. Never ask for the admin key or device token.
 
 ## 2. Select the public artifact
 
-Readers with the URL can access all uploaded files. Admin login protects publishing only.
-If the user requires a password or private access, do not upload to the current public-only service.
+A plain PUT creates a public link. Admin login only protects publishing. Use section 3 for private content,
+named creations and replacements. Stop if that service lacks the required capabilities. Do not assume
+virus scanning is enabled. Bundle local dependencies, since external scripts and requests are restricted.
 For office documents, select just the finished page and its intended assets. Check for private data,
 hidden files and credentials, including inside archives. Do not execute uploaded scripts on the server.
-Publish only material the user intends to make public. Confirm the selected
+Match the requested audience and expiration. Confirm the selected
 artifact exists, and check the build succeeded before starting the pipe.
 Inspect project scripts and lockfiles to choose the appropriate build command
 (e.g. `pnpm build`). For a frontend, publish the resulting static directory with
@@ -54,16 +55,42 @@ tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
 curl -K "$HOME/.config/openhtml/curlrc" -T ./site.zip
 ```
 
-Choose one command. Omit `X-Slug` for a fresh random URL. The current API can silently replace an unlocked site
-and discard its previous contents. A title or requested name alone does not authorize replacement.
-Use a fixed slug only for an explicitly intended update or a confirmed unused name. If availability is uncertain
-and the exact URL is required, explain the risk and obtain explicit replacement authorization before proceeding. Never retry a conflict as an overwrite.
-Use 2–48 lowercase letters, digits or internal hyphens. Map requested durations
-to `1h`, `24h`, `7d`, `30d` or `never`. Omitting `X-TTL` uses the instance default except for an existing pinned site. Updating can change the expiry.
+Use the commands above only for an intended public creation. Omit X-Slug for a fresh address.
+Use X-TTL with 1h, 24h, 7d, 30d or never. Omit it for the instance default.
+
+## 3. Check capabilities and prepare protected, named or replacement uploads
+
+Pass JSON via stdin, never in URL parameters. The paired file already contains the correct target.
+Never append another URL. Do not print passwords, raw preparation responses or tickets to logs.
 
 ```sh
-tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -H "X-Slug: my-app" -H "X-TTL: 24h" -T -
+openhtml_command() {
+  curl -q -K "$HOME/.config/openhtml/curlrc" --fail-with-body -H 'Content-Type: application/json' --data-binary @-
+}
+printf '%s' '{"action":"capabilities"}' | openhtml_command
 ```
+
+Require contract 1 and required actions, including publish.prepare and access.set for protected content.
+If unsupported, stop. Never downgrade to PUT or publish first and set a password later.
+A requested title or name does not authorize overwriting. Use a new URL by default.
+For an intended replacement, use sites.get with slug, check the exact target, then send
+publish.prepare with site_id, if_revision from revision and overwrite=true. Never automatically
+retry conflicts. Omitted changes preserve the existing password and exact expiry.
+
+```sh
+# New protected report. Capture the result privately. Abort on any failure.
+prepared=$(printf '%s' '{"action":"publish.prepare","changes":{"ttl":"7d","access":{"mode":"password"}}}' | openhtml_command) || exit 1
+upload_id=$(printf '%s' "$prepared" | jq -er '.data.upload_id | select(test("^[a-f0-9-]{36}$"))') || exit 1
+curl -q -K "$HOME/.config/openhtml/curlrc" --fail-with-body -X POST \
+  -H 'Content-Type: application/octet-stream' -H "X-Upload-Id: $upload_id" -T ./report.html
+```
+
+For a folder, pipe tar into this POST with -T -. To choose a new slug add slug to the preparation.
+For a custom password use changes.access.password from secure input, never as a shell argument.
+Only after status=published privately deliver the one-time data.generated_password if present.
+Unset prepared afterwards. On transport failure check publish.status with upload_id before taking action.
+Use sites.list, sites.get, versions.list and sites.patch for scoped management. Changes require site_id
+and if_revision. Restore with versions.restore plus version_id and confirm=true only when requested.
 
 Only when the user asks to destroy a specific site, confirm the target from the
 request and use its slug.
@@ -72,10 +99,10 @@ request and use its slug.
 curl -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
 ```
 
-## 3. Verify the result
+## 4. Verify the result
 
-For uploads, require a successful command and a single preview URL. Check the
-returned public page without `-K` or authorization. Verify linked assets and requested interactions where possible.
+For simple public PUT require a successful command and a single preview URL. Check the
+returned public page without `-K` or authorization. For protected sites verify the anonymous challenge and never forward management credentials. Share only the canonical link, never a temporary visitor host. Verify linked assets and requested interactions where possible.
 Give the creator the share link, expiry if known and any verification limitations in plain language. On failure, report the actual error.
 
 - `401` with `-K` usually means the credential was revoked. Confirm the trusted
@@ -83,4 +110,4 @@ Give the creator the share link, expiry if known and any verification limitation
 - `403`, `409` or `423` means ownership, a concurrent change or a lock prevents
   this update. Preserve the site and explain the conflict. Use a new name only
   if it fits the user's request.
-- `413` on ZIP means the user can publish the unpacked directory via streaming TAR.
+- `413` means a resource limit was reached. Report which limit and reduce the artifact size.
