@@ -39,7 +39,15 @@ pnpm exec cf auth create openhtml --no-browser --scopes user:read account:read z
 pnpm exec cf auth whoami --profile openhtml
 ```
 
-选用此配置时，后续每条远端 cf 查询都追加 `--profile openhtml`。只读配置不能用于部署或注册首台设备。
+选用此配置时运行 `export CLOUDFLARE_AUTH_PROFILE=openhtml`。只读配置不能用于部署或注册首台设备。
+用户要求部署且已同意授权范围时，可以直接创建独立部署配置，跳过只读配置。OAuth 权限可能涉及同账号其他资源，
+先说明范围并让管理员核对。不要覆盖已有配置。请在同一终端执行后续命令。
+
+```sh
+pnpm exec cf auth create openhtml-deploy --no-browser --scopes user:read account:read zone:read dns.write ssl-and-certificates.read d1.write workers-r2.write workers-routes.write workers-scripts.write
+export CLOUDFLARE_AUTH_PROFILE=openhtml-deploy
+pnpm exec cf auth whoami
+```
 
 ## Step 2 · 自动发现可用域名并确认
 
@@ -76,30 +84,12 @@ pnpm exec cf ssl certificate-packs list --zone "$ZONE_ID"
 
 逐页检查 `cf workers list` 返回的每个 Worker 的 `references.domains`，按 `zone_id` 和 `hostname` 核对自定义域名。
 该字段不包含区域路由。cf 1.1.0 的 `workers triggers` 只有 deploy，不能用写操作探测路由。
-下列命令单独查询区域路由，并交叉核对自定义域名。
-仅当部署环境已通过标准环境变量 `CLOUDFLARE_API_TOKEN` 为 cf 授权时，才可用下列只读命令复用同一身份。
-仅有 OAuth 时，报告缺少的 CLI 能力并停在远端写入之前。不要要求用户为 OpenHTML 另存令牌。
+用仓库脚本查询区域路由、交叉核对自定义域名。脚本通过锁定的 cf 1.1.0 内部请求模块发送 GET，
+沿用 cf 登录，不提取密钥。升级 cf 后必须重新验证该模块。使用命名配置时，在同一终端导出
+`CLOUDFLARE_AUTH_PROFILE`，确保脚本与 cf 命令身份一致。
 
 ```sh
-ACCOUNT_ID="$ACCOUNT_ID" ZONE_ID="$ZONE_ID" node --input-type=module <<'NODE'
-const { ACCOUNT_ID, ZONE_ID, CLOUDFLARE_API_TOKEN } = process.env
-if (!CLOUDFLARE_API_TOKEN) throw Error('缺少 CLOUDFLARE_API_TOKEN')
-if (![ACCOUNT_ID, ZONE_ID].every(id => /^[a-f0-9]{32}$/.test(id))) throw Error('请核对账号和 Zone ID')
-for (const path of [
-  '/zones/' + ZONE_ID + '/workers/routes',
-  '/accounts/' + ACCOUNT_ID + '/workers/domains?zone_id=' + ZONE_ID,
-]) {
-  const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
-    headers: { Authorization: 'Bearer ' + CLOUDFLARE_API_TOKEN },
-    signal: AbortSignal.timeout(15000), redirect: 'error',
-  })
-  if (!response.ok) throw Error(path + ' HTTP ' + response.status)
-  const { success, result, result_info: page } = await response.json()
-  if (!success || !Array.isArray(result) || page?.total_pages > 1 ||
-      page?.total_count > result.length || page?.cursors?.after) throw Error(path + ' 列表不完整')
-  console.log(path, result.map(({ pattern, script, hostname, service }) => ({ pattern, script, hostname, service })))
-}
-NODE
+node scripts/check-routes.mjs "$ACCOUNT_ID" "$ZONE_ID"
 ```
 
 任一检查失败、分页不完整或返回 401/403，停止所有远端写入，报告失败的命令和缺少的权限。不能将失败当作空列表。

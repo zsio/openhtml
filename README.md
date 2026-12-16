@@ -37,7 +37,7 @@ tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
 
   需要一个已接入 Cloudflare 的专用域名和已开通的 R2。通配路由可能影响同域其他橙云服务。
   管理员给部署 Agent 使用的 Cloudflare CLI（`cf`）授权。Agent 先检查已有登录，必要时提供授权链接，由管理员在自己的设备上批准。
-  Cloudflare 凭证由部署环境管理，不写入 OpenHTML。当前 CLI 的路由检查限制见 [Agent 部署指南](AGENT_DEPLOY.md#step-3--检查资源dns-和路由冲突)。
+  Cloudflare 凭证由部署环境管理，不写入 OpenHTML。命令行授权与路由检查方法见 [Agent 部署指南](AGENT_DEPLOY.md#step-3--检查资源dns-和路由冲突)。
 
 - **已有服务端**　用管理员密钥登录 `https://drop.example.com`，拖入 HTML、文件夹或压缩包。要从终端或 Agent 发布，按下文配对。示例中的域名请换成你的管理台地址。
 

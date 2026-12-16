@@ -89,6 +89,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 - `src/web/components/` contains `Layout.tsx`, `Uploader.tsx`, `Terminal.tsx` and `ui.tsx`.
 - `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
 - `src/web/styles.css` owns the responsive light theme.
+- `scripts/check-routes.mjs` lists routes and custom domains via the pinned cf client and its active profile.
 - `scripts/bootstrap-device.mjs` provisions the first device using authenticated cf and exclusive local creation.
 - `skills/openhtml/SKILL.md` is the globally installable publishing skill.
 - `test/fixture.ts` provides isolated D1 and request fixtures. `test/auth.test.ts` covers sessions and pairing.
