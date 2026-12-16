@@ -27,7 +27,9 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 
 1. Deploy the **OpenHTML service** into the user's Cloudflare account or domain.
    Read [AGENT_DEPLOY.md](./AGENT_DEPLOY.md) immediately and follow its six steps in order.
-   Check zone ownership, DNS conflicts and existing Worker routes before any remote writes.
+   Use the CLI only. For missing cf commands, call Cloudflare's API from the terminal.
+   Never fall back to dashboard automation. Stop on incomplete checks or missing permissions.
+   Check zone ownership, DNS, certificates, Worker routes and custom domains before any remote writes.
 2. Publish a **static page or build** to an existing OpenHTML service.
    Follow [skills/openhtml/SKILL.md](./skills/openhtml/SKILL.md) and pass the private config to curl.
    Check pairing only with `test -f "$HOME/.config/openhtml/curlrc"`.

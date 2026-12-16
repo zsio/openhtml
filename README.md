@@ -35,7 +35,8 @@ tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
 
   > 请阅读 AGENT_DEPLOY.md，帮我把 OpenHTML 部署到我的 Cloudflare 账号。先列出我能选择的域名，核对 DNS 和 Worker 路由冲突，再完成部署、首台电脑配对和 Hello World 验收。
 
-  需要一个已接入 Cloudflare 的专用域名和已开通的 R2。完整步骤见 [Agent 部署指南](AGENT_DEPLOY.md)。通配路由可能影响同域其他橙云服务，请使用专用 Zone。
+  需要一个已接入 Cloudflare 的专用域名和已开通的 R2。通配路由可能影响同域其他橙云服务。
+  Agent 全程使用命令行。管理员通过密钥管理工具向部署进程注入 `CLOUDFLARE_API_TOKEN`，权限范围见 [Agent 部署指南](AGENT_DEPLOY.md)。日常发布只需 OpenHTML 设备凭证，无需 Cloudflare 权限。
 
 - **已有服务端**　用管理员密钥登录 `https://drop.example.com`，拖入 HTML、文件夹或压缩包。要从终端或 Agent 发布，按下文配对。示例中的域名请换成你的管理台地址。
 

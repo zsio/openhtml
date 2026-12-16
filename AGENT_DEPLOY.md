@@ -3,6 +3,7 @@
 本流程供本地 AI Agent 执行。团队管理员搭建一次后，办公人员就可以通过已配对的助手或管理台分享 HTML 演示文稿和报告。只有在用户要求部署服务端时才操作云资源。
 若用户要把一个网页发到已有实例，请直接使用 [发布 Skill](./skills/openhtml/SKILL.md)。
 
+Agent 全程使用命令行，不要求浏览器能力，不自动操作控制台。使用仓库锁定的 cf，缺少子命令时从终端调用 Cloudflare API。
 命令在仓库根目录运行，已按 Node 24 LTS、`cf 1.1.0` 和 `@cloudflare/vite-plugin 2.0.3` 核对。
 以下大写名称是本次操作的本地 Shell 变量，由 Agent 根据查询结果填写。不要把它们添加到 Worker。
 禁止打印密钥到日志、提交本机配置、读取用户的 curlrc 或使用 `--force` 跳过资源冲突。
@@ -19,9 +20,11 @@ pnpm exec cf auth whoami
 
 - 使用 `.node-version` 指定的 Node LTS 和 `package.json` 中的 pnpm 版本，禁止用 Bun 运行 cf。
 - 全局没有 `cf` 时可引导用户执行 `pnpm add --global cf`。仓库内以 `pnpm exec cf` 为准。
-- 未登录时说明需要用户在浏览器批准 Cloudflare OAuth，在支持交互的终端运行 `pnpm exec cf auth login`。
-  远程环境可用 `pnpm exec cf auth login --no-browser`，将授权链接交给用户，设置超时并在授权后重查身份。
-  不在无终端的任务中无限等待登录。已有登录态直接复用。
+- 完整预检使用管理员通过密钥管理工具注入的 `CLOUDFLARE_API_TOKEN`。限定目标账号和 Zone。
+  预检需要读取账号、Zone、DNS、SSL 证书、Workers Routes、Workers Scripts、D1 和 R2。
+  正式部署另需编辑 DNS、Workers Routes、Workers Scripts、D1 和 R2。不要把令牌发到聊天、写进仓库、传入命令行参数或注入 Worker。
+- 仅做域名发现时可以复用 cf 登录态，或用 `pnpm exec cf auth login --no-browser` 让用户在自己的设备上批准，设置超时。
+  登录成功不代表有全部权限。不要提取 cf 私有凭证。切换凭证后从 Step 1 重新核对账号。
 - 版本不同时先用匿名操作描述运行 `pnpm exec cf cli search "create D1 database"` 等，再读对应帮助。
   配置结构以安装包 `cf/config` 的声明和[程序化配置文档](https://developers.cloudflare.com/cf/projects/cloudflare-config/)为准。
 
@@ -38,6 +41,7 @@ pnpm exec cf zones list --status active --per-page 50 --page 1
 
 ```sh
 ZONE='example.com'
+ACCOUNT_ID='替换为区域所属账号的 ID'
 ZONE_ID='替换为已选区域的 ID'
 ADMIN='drop'
 PREFIX='p-'
@@ -53,11 +57,38 @@ pnpm exec cf workers scripts search --name openhtml
 pnpm exec cf dns records list --zone "$ZONE_ID" --name "$HOST"
 pnpm exec cf dns records list --zone "$ZONE_ID" --name "*.$ZONE"
 pnpm exec cf dns records list --zone "$ZONE_ID" --per-page 100 --page 1
+pnpm exec cf ssl certificate-packs list --zone "$ZONE_ID"
 ```
 
-1. 若 R2 未开通，请用户到 Cloudflare 控制台的 R2 Object Storage 完成首次启用，随后复查。权限不足时说明缺少的操作。
+cf 1.1.0 未提供对应的 Workers 路由及自定义域名列表命令。用 Node 从环境读取同一令牌，只发 GET 请求。
+
+```sh
+ACCOUNT_ID="$ACCOUNT_ID" ZONE_ID="$ZONE_ID" node --input-type=module <<'NODE'
+const { ACCOUNT_ID, ZONE_ID, CLOUDFLARE_API_TOKEN } = process.env
+if (!CLOUDFLARE_API_TOKEN) throw Error('缺少 CLOUDFLARE_API_TOKEN')
+if (![ACCOUNT_ID, ZONE_ID].every(id => /^[a-f0-9]{32}$/.test(id))) throw Error('请核对账号和 Zone ID')
+for (const path of [
+  '/zones/' + ZONE_ID + '/workers/routes',
+  '/accounts/' + ACCOUNT_ID + '/workers/domains?zone_id=' + ZONE_ID,
+]) {
+  const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
+    headers: { Authorization: 'Bearer ' + CLOUDFLARE_API_TOKEN },
+    signal: AbortSignal.timeout(15000), redirect: 'error',
+  })
+  if (!response.ok) throw Error(path + ' HTTP ' + response.status)
+  const { success, result, result_info: page } = await response.json()
+  if (!success || !Array.isArray(result) || page?.total_pages > 1 ||
+      page?.total_count > result.length || page?.cursors?.after) throw Error(path + ' 列表不完整')
+  console.log(path, result.map(({ pattern, script, hostname, service }) => ({ pattern, script, hostname, service })))
+}
+NODE
+```
+
+任一检查失败、分页不完整或返回 401/403，停止所有远端写入，报告失败的命令和缺少的权限。不能将失败当作空列表。
+
+1. 若 R2 未开通，请管理员完成首次启用，随后用 CLI 复查。
 2. 检查所有分页（R2 使用 `--cursor`），只复用已确认属于此实例的资源。重名时选择新名称并同步后文配置。
-3. 通过控制台的 Workers Routes 检查区域现有路由和 Custom Domains。`*.example.com/*` 可能接管已有橙云子域名，
+3. 核对上述路由和 Custom Domains，并确认有效证书覆盖管理域名与通配预览域名。`*.example.com/*` 可能接管已有橙云子域名，
    即使 DNS 泛解析记录原本不存在。`p-` 仅在 Worker 内过滤，无法保护这些业务。
    任何重叠、已有通配记录、管理主机已占用或归属不明时，列出影响并请用户选择其他专用 Zone 或确认隔离方式。
    不覆盖已有 DNS 或生产路由。核对 [Workers Routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) 和证书覆盖范围。
