@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { admin, bearer, fixture, origin } from "./fixture";
 import { sha256 } from "../src/worker/auth/crypto";
 import { loadSettings } from "../src/worker/db/settings";
@@ -148,35 +148,64 @@ describe("account lifecycle", () => {
       body: JSON.stringify(body),
     });
   const state = async () => (await request("/api/auth/state")).json();
-  const setup = { username: "new-owner", password: "long test password", code: "private init code" };
-  test("closed by default, single-use setup even during a race, no plaintext credentials", async () => {
+  const setup = { username: "new-owner", password: "long test password" };
+  test("first account needs only username and password and is created once under contention", async () => {
     await db().prepare("UPDATE administrator SET username=NULL,password_hash=NULL,revision=0").run();
-    expect(await state()).toEqual({ state: "locked" });
-    expect((await post("auth/setup", setup)).status).toBe(403);
-    await db()
-      .prepare("UPDATE administrator SET setup_hash=?,setup_expires_at=?")
-      .bind(await sha256(setup.code), Date.now() - 1)
-      .run();
-    expect((await post("auth/setup", setup)).status).toBe(403);
-    await db()
-      .prepare("UPDATE administrator SET setup_expires_at=?")
-      .bind(Date.now() + 60000)
-      .run();
     expect(await state()).toEqual({ state: "setup" });
-    expect((await post("auth/setup", { ...setup, code: "invalid" })).status).toBe(403);
+    expect((await post("auth/setup", { ...setup, code: "obsolete" })).status).toBe(400);
     expect((await post("auth/setup", { ...setup, password: "short" })).status).toBe(400);
     expect((await post("auth/setup", setup, { Origin: "https://p-demo.example.com" })).status).toBe(403);
     const results = await Promise.all([post("auth/setup", setup), post("auth/setup", setup)]);
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect((await post("auth/setup", setup)).status).toBe(403);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const cookie = results
+      .find((r) => r.ok)!
+      .headers.get("set-cookie")!
+      .split(";")[0]!;
+    expect((await request("/api/auth/session", { headers: { Cookie: cookie } })).status).toBe(200);
+    expect((await post("auth/setup", { ...setup, username: "replacement" })).status).toBe(409);
     expect(await state()).toEqual({ state: "ready" });
     const row = await db().prepare("SELECT * FROM administrator").first();
-    expect(row).toMatchObject({ username: setup.username, setup_hash: null, setup_expires_at: null });
+    expect(row).toMatchObject({ username: setup.username, revision: 1 });
     expect(JSON.stringify(row)).not.toContain(setup.password);
     expect((await post("auth/login", { username: setup.username, password: setup.password })).status).toBe(
       200,
     );
   });
+  test("an existing unclaimed account with legacy setup data can be initialized directly", async () => {
+    await db()
+      .prepare(
+        "UPDATE administrator SET username=NULL,password_hash=NULL,setup_hash='obsolete',setup_expires_at=1,revision=0",
+      )
+      .run();
+    expect(await state()).toEqual({ state: "setup" });
+    expect((await post("auth/setup", setup)).status).toBe(200);
+    expect(
+      await db().prepare("SELECT username,setup_hash,setup_expires_at FROM administrator").first(),
+    ).toEqual({ username: setup.username, setup_hash: null, setup_expires_at: null });
+  });
+  test("an optional deployment network constraint applies only until setup succeeds", async () => {
+    await db().prepare("UPDATE administrator SET username=NULL,password_hash=NULL,revision=0").run();
+    vi.stubEnv("OPENHTML_SETUP_IP_HASH", await sha256("192.0.2.20"));
+    try {
+      expect(await state()).toEqual({ state: "restricted" });
+      expect((await post("auth/setup", setup, { "X-Forwarded-For": "192.0.2.20" })).status).toBe(403);
+      expect((await post("auth/setup", setup, { "CF-Connecting-IP": "192.0.2.21" })).status).toBe(403);
+      expect((await post("auth/setup", setup, { "CF-Connecting-IP": "192.0.2.20" })).status).toBe(200);
+      expect(await state()).toEqual({ state: "ready" });
+      expect((await post("auth/login", setup)).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+  test("older local databases get the account schema on first visit", async () => {
+    await db().prepare("DROP TABLE admin_sessions").run();
+    await db().prepare("DROP TABLE administrator").run();
+    const response = await request("http://localhost:5173/api/auth/state");
+    expect(await response.json()).toEqual({ state: "setup" });
+    const created = await post("auth/setup", setup);
+    expect(created.status).toBe(200);
+  });
+
   test("passwords never work as API keys and session tokens never work as bearer credentials", async () => {
     expect((await post("auth/login", { token: admin })).status).toBe(400);
     expect((await post("auth/login", { username: "wrong", password: admin })).status).toBe(401);

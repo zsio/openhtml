@@ -31,7 +31,7 @@ curl -qfsS https://drop.example.com/auth/setup | OPENHTML_NO_BROWSER=1 OPENHTML_
 
 Share only the printed /activate URL and temporary code. Ask the user to sign in, enter the code, compare the displayed
 code and device name, and approve within ten minutes. Wait for completion
-and repeat the existence check. Never ask for the setup code, password, poll secret or device token.
+and repeat the existence check. Never ask for the password, poll secret or device token.
 
 ## 2. Select the public artifact
 

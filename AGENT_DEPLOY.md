@@ -39,7 +39,7 @@ pnpm exec cf auth create openhtml --no-browser --scopes user:read account:read z
 pnpm exec cf auth whoami --profile openhtml
 ```
 
-选用此配置时运行 `export CLOUDFLARE_AUTH_PROFILE=openhtml`。只读配置不能用于部署或签发初始化码。
+选用此配置时运行 `export CLOUDFLARE_AUTH_PROFILE=openhtml`。只读配置不能用于部署。
 用户要求部署且已同意授权范围时，可以直接创建独立部署配置，跳过只读配置。OAuth 权限可能涉及同账号其他资源，
 先说明范围并让管理员核对。不要覆盖已有配置。请在同一终端执行后续命令。
 
@@ -137,6 +137,13 @@ triggers: [
 ],
 ```
 
+首次建号只需用户名和密码。公网部署要避免被抢先建号。若部署者和用户使用相同的独享出口，
+可由 Agent 在构建时用 `OPENHTML_SETUP_IP` 指定允许首次建号的出口 IP，构建产物只包含摘要。
+从该域名的 Cloudflare `/cdn-cgi/trace` 响应的 ip 字段取值，核对是用户的网络后使用。
+只在构建命令中传入，不写入仓库。该限制只在未建号时生效，出口改变可重新构建部署。
+共用出口无法区分同网络中的用户。若用户和 Agent 不在同一网络，应在受控网络或受保护的管理入口完成初始化。
+未设置时，任何可访问管理域名的人都可以先提交并成为管理员，不要将未初始化的实例长期暴露在公网。
+
 ```sh
 pnpm test
 pnpm typecheck
@@ -174,17 +181,9 @@ curl -fsS "https://$HOST/llms.txt"
 缓存到期后去掉 `--resolve` 再验收，单独报告尚未恢复的本机解析。
 
 确认管理台 HTTPS 正常后，用 `curl -qfsS "https://$HOST/api/auth/state"` 查询初始化状态。
-`ready` 表示已有账号，不执行初始化。`setup` 表示已有有效初始化码，请部署者在原私有文件中查看。
-仅在 `locked` 且确认是目标实例时运行：
-
-```sh
-node scripts/init-admin.mjs "$DB_ID"
-```
-
-脚本只向 D1 写入一次性码的 SHA-256 摘要和到期时间。把脚本输出的本机私有文件路径交给用户，
-不要读取或转发码值。请用户在 30 分钟内自己打开 `https://$HOST/login`，输入初始化码、
-管理员账号和至少 12 个字符的密码，成功后移除临时文件。不要向用户索取密码。
-失效后只能在尚未建号时重发。再次查询状态为 `ready` 才进入配对。
+`ready` 表示已有账号，不执行初始化。`setup` 表示尚未建号。请用户打开 `https://$HOST/login`，
+自行填写用户名和至少 12 个字符的密码，点击「创建并登录」。不要向用户索取密码。
+若返回 `restricted`，需使用首次建号允许的网络。状态变为 `ready` 后再配对新设备。
 
 ## Step 6 · 首台电脑、全局 Skill 与全链路验收
 

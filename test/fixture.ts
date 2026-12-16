@@ -63,9 +63,7 @@ export function fixture(scanner?: import("../src/worker/archive/scanner").Scanne
       ...["devices", "device_codes", "sites", "garbage", "uploads", "admin_sessions", "attempts"].map(
         (name) => env.DB.prepare("DELETE FROM " + name),
       ),
-      env.DB.prepare(
-        "UPDATE administrator SET username='owner',password_hash=?,revision=1,setup_hash=NULL,setup_expires_at=NULL",
-      ).bind(digest),
+      env.DB.prepare("UPDATE administrator SET username='owner',password_hash=?,revision=1").bind(digest),
       env.DB.prepare("INSERT INTO admin_sessions VALUES(?,?,1,?)").bind(
         await sha256(cookie),
         origin,

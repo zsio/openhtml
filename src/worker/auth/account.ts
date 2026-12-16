@@ -1,24 +1,43 @@
 import type { AppContext } from "../env";
 import { equal, passwordHash, sha256 } from "./crypto";
 import { startSession } from "./middleware";
+import { bootstrap } from "../db/schema";
 import { initializeDomain } from "../db/settings";
 
 type Account = {
   username: string | null;
   password_hash: string | null;
   revision: number;
-  setup_hash: string | null;
-  setup_expires_at: number | null;
 };
 
-const account = (c: AppContext) =>
-  c.env.DB.prepare("SELECT * FROM administrator WHERE id=1").first<Account>();
+async function account(c: AppContext) {
+  const db = c.env.DB;
+  const read = () =>
+    db.prepare("SELECT username, password_hash, revision FROM administrator WHERE id=1").first<Account>();
+  try {
+    return await read();
+  } catch (error) {
+    // Older local Vite databases already have settings and skip the fresh-DB bootstrap.
+    if (c.var.url.hostname !== "localhost" || !String(error).includes("no such table: administrator"))
+      throw error;
+    await bootstrap(db);
+    return read();
+  }
+}
+
+async function canInitialize(c: AppContext) {
+  const restriction = import.meta.env.OPENHTML_SETUP_IP_HASH;
+  if (!restriction) return true;
+  const address = c.req.header("CF-Connecting-IP");
+  return !!address && (await sha256(address)) === restriction;
+}
 
 export async function state(c: AppContext) {
   const row = await account(c);
-  if (row?.username) return c.json({ state: "ready" as const });
-  const active = row?.setup_hash && (row.setup_expires_at ?? 0) > Date.now();
-  return c.json({ state: active ? ("setup" as const) : ("locked" as const) });
+  if (!row) return c.json({ error: "请先完成数据库迁移" }, 409);
+  if (row.username !== null) return c.json({ state: "ready" as const });
+  if (!(await canInitialize(c))) return c.json({ state: "restricted" as const });
+  return c.json({ state: "setup" as const });
 }
 
 export async function limited(c: AppContext, scope: string) {
@@ -36,23 +55,23 @@ export async function limited(c: AppContext, scope: string) {
 }
 
 type Credentials = { username: string; password: string };
-export async function signIn(c: AppContext, input: Credentials, code?: string) {
+export async function signIn(c: AppContext, input: Credentials, mode: "setup" | "login" = "login") {
   if (await limited(c, "admin")) return c.json({ error: "尝试次数过多，请稍后重试" }, 429);
   const row = await account(c);
   if (!row) return c.json({ error: "请先完成数据库迁移" }, 409);
   let revision = row.revision;
-  if (code !== undefined) {
-    const hash = await sha256(code);
-    if (row.username || row.setup_hash !== hash || (row.setup_expires_at ?? 0) <= Date.now())
-      return c.json({ error: "初始化码无效、已过期或已使用" }, 403);
+  if (mode === "setup") {
+    if (row.username !== null) return c.json({ error: "管理员已创建，请直接登录" }, 409);
+    if (!(await canInitialize(c))) return c.json({ error: "请在部署时使用的网络中创建管理员账号" }, 403);
     const password = await passwordHash(input.password);
+    // The original 0003 schema requires the legacy setup fields to be cleared on claim.
     const changed = await c.env.DB.prepare(
       `UPDATE administrator SET username=?, password_hash=?, revision=revision+1, setup_hash=NULL, setup_expires_at=NULL
-       WHERE id=1 AND username IS NULL AND setup_hash=? AND setup_expires_at>? RETURNING revision`,
+       WHERE id=1 AND username IS NULL RETURNING revision`,
     )
-      .bind(input.username, password, hash, Date.now())
+      .bind(input.username, password)
       .first<number>("revision");
-    if (!changed) return c.json({ error: "初始化码失效，请刷新页面" }, 409);
+    if (!changed) return c.json({ error: "管理员已创建，请直接登录" }, 409);
     revision = changed;
   } else {
     const digest = row.password_hash;

@@ -1,4 +1,3 @@
-import { sha256 } from "../src/worker/auth/crypto";
 import { gzipSync } from "node:zlib";
 import { Miniflare } from "miniflare";
 import { build } from "vite";
@@ -54,16 +53,10 @@ beforeAll(async () => {
       },
     ],
   });
-  await runtime.dispatchFetch(host + "/api/auth/state");
-  const db = await runtime.getD1Database("DB");
-  await db
-    .prepare("UPDATE administrator SET setup_hash=?,setup_expires_at=?")
-    .bind(await sha256("setup"), Date.now() + 60000)
-    .run();
   const res = await runtime.dispatchFetch(host + "/api/auth/setup", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: "owner", password: "workerd-example", code: "setup" }),
+    body: JSON.stringify({ username: "owner", password: "workerd-example" }),
   });
   expect(res.status, await res.text()).toBe(200);
   sessionHeaders = { Cookie: res.headers.get("set-cookie")!.split(";")[0]!, Origin: host };

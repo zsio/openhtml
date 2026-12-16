@@ -90,7 +90,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 - `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
 - `src/web/styles.css` owns the responsive light theme.
 - `scripts/check-routes.mjs` lists routes and custom domains via the pinned cf client and its active profile.
-- `scripts/init-admin.mjs` issues a short-lived setup code before the first account exists. Never ask for the code or password.
+- First-run setup uses only a username and password at `/login`. The owner enters them privately. Never request or generate a password for them.
 - `migrations/0003_accounts.sql` and `src/worker/auth/account.ts` own single-admin setup, login and password rotation.
   Browser sessions and device API keys are distinct. Never authorize a device directly through D1 or accept administrator passwords as API keys.
   The official Skill source is `zsio/openhtml --skill openhtml`.
@@ -128,7 +128,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 
 ## 5. Development and verification
 
-Install with `pnpm install --frozen-lockfile`. For a new local account run `node scripts/init-admin.mjs --local` before starting Vite.
+Install with `pnpm install --frozen-lockfile`. Run `pnpm dev` and open the dashboard to create the first local account.
 Never commit credentials. After every code change complete all four checks before reporting completion.
 
 - `pnpm dev` — run locally, verify the dashboard and an isolated `<slug>.localhost` request, then stop as needed.

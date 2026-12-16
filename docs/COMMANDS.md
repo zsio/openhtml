@@ -77,7 +77,7 @@ prepared=$(printf '%s' "$current" | jq -c '{action:"publish.prepare",site_id:.da
 
 管理员账号密码只在登录时提交。管理操作使用会话 Cookie，写请求必须附带同源 Origin。
 下列 Bash 示例由管理员自己在私密终端执行。设备和 Agent 走上方配对流程，无需掌握密码。
-初始化时将 `login` 改为 `setup`，额外在 JSON 正文中通过安全输入传入 `code`。不要把密码、初始化码或会话放进参数或日志。
+首次创建管理员时将 `login` 改为 `setup`，JSON 正文同样只需 username 和 password。不要把密码或会话放进参数或日志。
 
 ```bash
 (
@@ -99,7 +99,7 @@ prepared=$(printf '%s' "$current" | jq -c '{action:"publish.prepare",site_id:.da
 
 | 网页 | HTTP 调用 |
 | --- | --- |
-| 首次设置 | GET /api/auth/state 返回 locked、setup 或 ready。POST /api/auth/setup 提交 code、username、password，创建唯一管理员并登录 |
+| 首次设置 | GET /api/auth/state 返回 setup、restricted（当前网络不可建号）或 ready。POST /api/auth/setup 提交 username、password，创建唯一管理员并登录。重复创建返回 409 |
 | 修改密码 | POST /api/auth/password 提交 current、password。所有网页会话失效，设备 Key 保留 |
 | 管理登录、会话、退出 | POST /api/auth/login，GET /api/auth/session，POST /api/auth/logout |
 | 配对申请、轮询 | POST /api/auth/device/start 和 /poll，由安装脚本处理 |

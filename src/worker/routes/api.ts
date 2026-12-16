@@ -30,14 +30,8 @@ const password = z.string().min(12).max(128);
 const deviceName = z.string().trim().min(1).max(80);
 export const api = new Hono<AppEnv>()
   .get("/auth/state", (c) => state(c))
-  .post(
-    "/auth/setup",
-    small,
-    json(z.strictObject({ username, password, code: z.string().trim().min(1).max(128) })),
-    (c) => {
-      const input = c.req.valid("json");
-      return signIn(c, input, input.code);
-    },
+  .post("/auth/setup", small, json(z.strictObject({ username, password })), (c) =>
+    signIn(c, c.req.valid("json"), "setup"),
   )
   .post("/auth/login", small, json(z.strictObject({ username, password: z.string().min(1).max(128) })), (c) =>
     signIn(c, c.req.valid("json")),
