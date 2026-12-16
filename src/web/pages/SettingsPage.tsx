@@ -123,6 +123,57 @@ export function SettingsPage() {
       <ErrorText error={settings.error} />
       {settings.data && <Form values={settings.data} />}
       <PolicyForm />
+      <PasswordForm />
     </div>
+  );
+}
+
+function PasswordForm() {
+  const save = useMutation({
+    gcTime: 0,
+    mutationFn: async (form: HTMLFormElement) => {
+      const data = new FormData(form);
+      const password = String(data.get("password"));
+      if (password !== data.get("repeat")) throw new Error("两次密码不一致");
+      return api.auth.password.$post({ json: { current: String(data.get("current")), password } });
+    },
+    onSuccess: () => location.replace("/login"),
+  });
+  return (
+    <form
+      className="card config mt-6 p-5 sm:p-7"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(e.currentTarget);
+      }}
+    >
+      <h2>修改管理员密码</h2>
+      <p className="muted">所有网页会话将退出登录，已授权的设备和 API Key 继续有效。</p>
+      <label htmlFor="current" className="mt-4">
+        当前密码
+      </label>
+      <input id="current" name="current" required type="password" autoComplete="current-password" />
+      <label htmlFor="new-password" className="mt-4">
+        新密码
+      </label>
+      <input
+        id="new-password"
+        name="password"
+        required
+        type="password"
+        minLength={12}
+        maxLength={128}
+        placeholder="至少 12 个字符"
+        autoComplete="new-password"
+      />
+      <label htmlFor="repeat" className="mt-4">
+        确认新密码
+      </label>
+      <input id="repeat" name="repeat" required type="password" autoComplete="new-password" />
+      <ErrorText error={save.error} />
+      <button className="btn primary mt-4" disabled={save.isPending}>
+        修改密码并重新登录
+      </button>
+    </form>
   );
 }

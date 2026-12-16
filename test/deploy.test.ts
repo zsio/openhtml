@@ -30,9 +30,10 @@ describe("deployment gateway", () => {
     );
   });
   test("direct PUT and DELETE, JSON, local hosts and never", async () => {
+    await device("local-agent");
     const result = await request("http://localhost:5173/demo?ttl=never", {
       method: "PUT",
-      headers: { ...bearer(), Accept: "application/json" },
+      headers: { ...bearer("local-agent"), Accept: "application/json" },
       body: "local",
     });
     expect(await result.json()).toMatchObject({

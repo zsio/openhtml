@@ -8,7 +8,7 @@ const login = (token = admin, host = origin) =>
   request(host + "/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: host },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ username: "owner", password: token }),
   });
 
 describe("admin authentication", () => {
@@ -27,7 +27,7 @@ describe("admin authentication", () => {
 
   test("HTTP Basic password and bearer credentials, no device access to management", async () => {
     await device("agent");
-    for (const token of [admin, "agent"]) {
+    for (const token of ["agent"]) {
       const Authorization = "Basic " + btoa("openhtml:" + token);
       expect(
         (await request("/_deploy", { method: "PUT", headers: { Authorization }, body: "site" })).status,
@@ -38,7 +38,7 @@ describe("admin authentication", () => {
     expect((await login("agent")).status).toBe(401);
   });
 
-  test("host-only signed sessions reject sibling-origin mutations and forged cookies", async () => {
+  test("host-only opaque sessions reject sibling-origin mutations and forged cookies", async () => {
     const result = await login();
     const header = result.headers.get("set-cookie")!;
     expect(header).toMatch(/^__Host-openhtml_session=/);
@@ -71,7 +71,7 @@ describe("admin authentication", () => {
     expect((await login(admin, "https://drop.elsewhere.test")).status).toBe(404);
   });
 
-  test("first master-token upload also initializes a routable domain", async () => {
+  test("authenticated session upload also initializes a routable domain", async () => {
     await db().prepare("UPDATE settings SET value='' WHERE key='base_domain'").run();
     await request("https://drop.unrelated.test/llms.txt");
     expect((await loadSettings(db())).base_domain).toBe("");
@@ -137,5 +137,127 @@ describe("device authorization", () => {
     await db().prepare("UPDATE device_codes SET expires_at=0").run();
     expect((await approve(code)).status).toBe(410);
     expect((await poll(secret)).status).toBe(410);
+  });
+});
+
+describe("account lifecycle", () => {
+  const post = (path: string, body: object, headers: Record<string, string> = {}) =>
+    request("/api/" + path, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const state = async () => (await request("/api/auth/state")).json();
+  const setup = { username: "new-owner", password: "long test password", code: "private init code" };
+  test("closed by default, single-use setup even during a race, no plaintext credentials", async () => {
+    await db().prepare("UPDATE administrator SET username=NULL,password_hash=NULL,revision=0").run();
+    expect(await state()).toEqual({ state: "locked" });
+    expect((await post("auth/setup", setup)).status).toBe(403);
+    await db()
+      .prepare("UPDATE administrator SET setup_hash=?,setup_expires_at=?")
+      .bind(await sha256(setup.code), Date.now() - 1)
+      .run();
+    expect((await post("auth/setup", setup)).status).toBe(403);
+    await db()
+      .prepare("UPDATE administrator SET setup_expires_at=?")
+      .bind(Date.now() + 60000)
+      .run();
+    expect(await state()).toEqual({ state: "setup" });
+    expect((await post("auth/setup", { ...setup, code: "invalid" })).status).toBe(403);
+    expect((await post("auth/setup", { ...setup, password: "short" })).status).toBe(400);
+    expect((await post("auth/setup", setup, { Origin: "https://p-demo.example.com" })).status).toBe(403);
+    const results = await Promise.all([post("auth/setup", setup), post("auth/setup", setup)]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect((await post("auth/setup", setup)).status).toBe(403);
+    expect(await state()).toEqual({ state: "ready" });
+    const row = await db().prepare("SELECT * FROM administrator").first();
+    expect(row).toMatchObject({ username: setup.username, setup_hash: null, setup_expires_at: null });
+    expect(JSON.stringify(row)).not.toContain(setup.password);
+    expect((await post("auth/login", { username: setup.username, password: setup.password })).status).toBe(
+      200,
+    );
+  });
+  test("passwords never work as API keys and session tokens never work as bearer credentials", async () => {
+    expect((await post("auth/login", { token: admin })).status).toBe(400);
+    expect((await post("auth/login", { username: "wrong", password: admin })).status).toBe(401);
+    for (const Authorization of [
+      "Bearer " + admin,
+      "Basic " + btoa("owner:" + admin),
+      "Bearer " + "a".repeat(64),
+    ]) {
+      expect((await request("/api/devices", { headers: { Authorization } })).status).toBe(401);
+      expect(
+        (await request("/_deploy", { method: "PUT", headers: { Authorization }, body: "site" })).status,
+      ).toBe(401);
+    }
+    const cookie = (await login()).headers.get("set-cookie")!.split(";")[0]!;
+    const headers = { Cookie: cookie, Origin: origin };
+    await post("auth/logout", {}, headers);
+    expect((await request("/api/auth/session", { headers })).status).toBe(401);
+  });
+  test("manual Key is scoped, shown once, renameable, independent of password changes, and revocable", async () => {
+    const conn = await login();
+    const headers = { Cookie: conn.headers.get("set-cookie")!.split(";")[0]!, Origin: origin };
+    expect((await post("devices", { name: "    " }, headers)).status).toBe(400);
+    const created = await post("devices", { name: "Reports" }, headers);
+    expect(created.headers.get("Cache-Control")).toContain("no-store");
+    const { id, token } = await created.json();
+    expect(token).toMatch(/^oh_dev_[a-f0-9]{64}$/);
+    const row = await db().prepare("SELECT * FROM devices WHERE id=?").bind(id).first();
+    expect(row?.token_hash).toBe(await sha256(token));
+    expect(JSON.stringify(row)).not.toContain(token);
+    expect((await post("devices", { name: "other" }, bearer(token))).status).toBe(403);
+    expect((await login(token)).status).toBe(401);
+    const path = "/api/devices/" + id;
+    expect(
+      (
+        await request(path, {
+          method: "PATCH",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Renamed" }),
+        })
+      ).status,
+    ).toBe(200);
+    const list = await (await request("/api/devices", { headers })).text();
+    expect(list).toContain("Renamed");
+    expect(list).not.toContain(token);
+    const password = "a new long password";
+    expect((await post("auth/password", { current: "wrong", password }, headers)).status).toBe(400);
+    expect((await post("auth/password", { current: admin, password }, headers)).status).toBe(200);
+    for (const h of [headers, bearer()])
+      expect((await request("/api/auth/session", { headers: h })).status).toBe(401);
+    expect((await login()).status).toBe(401);
+    const renewed = await login(password);
+    const push = () => request("/_deploy", { method: "PUT", headers: bearer(token), body: "demo" });
+    expect((await push()).status).toBe(200);
+    expect(
+      (
+        await request(path, {
+          method: "DELETE",
+          headers: { Origin: origin, Cookie: renewed.headers.get("set-cookie")!.split(";")[0]! },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await push()).status).toBe(401);
+  });
+  test("rejection invalidates polling and approval", async () => {
+    const res = await request("/api/auth/device/start", {
+      method: "POST",
+      body: new URLSearchParams({ name: "Laptop" }),
+    });
+    const { secret, code } = await res.json();
+    const decision = (action: string) => post("auth/device/" + code + "/" + action, {}, bearer());
+    expect((await decision("reject")).status).toBe(200);
+    expect((await decision("approve")).status).toBe(410);
+    expect(
+      (await request("/api/auth/device/poll", { method: "POST", body: new URLSearchParams({ secret }) }))
+        .status,
+    ).toBe(410);
+    const instructions = await (await request("/llms.txt")).text();
+    expect(instructions).toContain("zsio/openhtml --skill openhtml");
+  });
+  test("throttles repeated sign-in attempts", async () => {
+    for (let i = 0; i < 10; i++) expect((await login("incorrect")).status).toBe(401);
+    expect((await login()).status).toBe(429);
   });
 });

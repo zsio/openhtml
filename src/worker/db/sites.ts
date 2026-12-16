@@ -250,7 +250,7 @@ export async function collectExpired(db: Env["DB"], storage: StorageAdapter) {
       )
       .bind(now),
     db.prepare(`DELETE FROM sites WHERE slug IN (${expiredSites}) RETURNING slug`).bind(now),
-    ...["uploads", "device_codes", "attempts", "visits"].map((table) =>
+    ...["uploads", "device_codes", "attempts", "visits", "admin_sessions"].map((table) =>
       db
         .prepare(
           `DELETE FROM ${table} WHERE rowid IN

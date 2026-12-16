@@ -4,7 +4,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DevicesPage } from "./pages/DevicesPage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { ApprovePage } from "./pages/ApprovePage";
+import { ActivatePage, ApprovePage } from "./pages/ApprovePage";
 
 const root = createRootRoute({
   component: Outlet,
@@ -29,7 +29,9 @@ const login = createRoute({
   component: LoginPage,
   validateSearch: (params: Record<string, unknown>) => {
     const next = String(params.next ?? "/");
-    return { next: /^\/(?:devices|settings|approve\/[A-Z2-9]{4}-[A-Z2-9]{4})?$/.test(next) ? next : "/" };
+    return {
+      next: /^\/(?:devices|settings|activate|approve\/[A-Z2-9]{4}-[A-Z2-9]{4})?$/.test(next) ? next : "/",
+    };
   },
 });
 const loggedIn = createRoute({
@@ -46,13 +48,17 @@ const loggedIn = createRoute({
 const dashboard = createRoute({ getParentRoute: () => loggedIn, path: "/", component: DashboardPage });
 const devices = createRoute({ getParentRoute: () => loggedIn, path: "/devices", component: DevicesPage });
 const settings = createRoute({ getParentRoute: () => loggedIn, path: "/settings", component: SettingsPage });
+const activate = createRoute({ getParentRoute: () => loggedIn, path: "/activate", component: ActivatePage });
 const approve = createRoute({
   getParentRoute: () => loggedIn,
   path: "/approve/$code",
   component: ApprovePage,
 });
 export const router = createRouter({
-  routeTree: root.addChildren([login, loggedIn.addChildren([dashboard, devices, settings, approve])]),
+  routeTree: root.addChildren([
+    login,
+    loggedIn.addChildren([dashboard, devices, settings, activate, approve]),
+  ]),
 });
 
 declare module "@tanstack/react-router" {

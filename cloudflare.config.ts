@@ -13,7 +13,6 @@ export default defineConfig({
       BUCKET: bindings.r2({ name: "openhtml-sites" }),
       DB: bindings.d1({ name: "openhtml-db" }),
       ASSETS: bindings.assets(),
-      ADMIN_TOKEN: bindings.secret(),
     },
     triggers: [triggers.scheduled({ schedule: "17 * * * *" })],
   },

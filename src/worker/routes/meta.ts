@@ -9,8 +9,8 @@ export const meta = new Hono<AppEnv>()
     c.text(`# OpenHTML · ${c.var.url.host}
 
 Check with test -f "$HOME/.config/openhtml/curlrc" only. Never read or print the file.
-Pair on a trusted instance and approve the displayed code in your browser:
-curl -fsSL ${c.var.url.origin}/auth/setup | sh
+For terminal pairing, give the user the /activate link and short code. Never request passwords or private credentials.
+curl -fsSL ${c.var.url.origin}/auth/setup | OPENHTML_NO_BROWSER=1 sh
 
 Share PUBLIC AI-created slides, reports or static files. Keep secrets and source trees out.
 Use self-contained HTML or local assets. External scripts and network calls are blocked.
@@ -28,7 +28,7 @@ Only share after published. Keep generated_password private. Never fall back to 
 Only delete when requested:
 curl -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
 
-Install the global skill (replace <owner> with the GitHub owner of this checkout):
+Install the official OpenHTML skill:
 ${INSTALL}
 `),
   );

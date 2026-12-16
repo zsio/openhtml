@@ -39,7 +39,14 @@ tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
   管理员给部署 Agent 使用的 Cloudflare CLI（`cf`）授权。Agent 先检查已有登录，必要时提供授权链接，由管理员在自己的设备上批准。
   Cloudflare 凭证由部署环境管理，不写入 OpenHTML。命令行授权与路由检查方法见 [Agent 部署指南](AGENT_DEPLOY.md#step-3--检查资源dns-和路由冲突)。
 
-- **已有服务端**　用管理员密钥登录 `https://drop.example.com`，拖入 HTML、文件夹或压缩包。要从终端或 Agent 发布，按下文配对。示例中的域名请换成你的管理台地址。
+- **已有服务端**　用管理员账号和密码登录 `https://drop.example.com`，拖入 HTML、文件夹或压缩包。要从终端或 Agent 发布，按下文配对。示例中的域名请换成你的管理台地址。
+
+## 首次初始化
+
+部署者按[部署指南](AGENT_DEPLOY.md)生成一次性初始化码。打开管理台的 `/login`，输入初始化码，
+自行设置账号和至少 12 个字符的密码。初始化码 30 分钟有效，用完即失效，成功后请删除临时文件。
+未生成初始化码时，公网访客不能注册。一个实例只有一个管理员账号。
+在「系统设置」修改密码后，所有浏览器需要重新登录，设备 Key 继续有效。
 
 ## 配对一次
 
@@ -52,17 +59,25 @@ curl -fsSL https://drop.example.com/auth/setup | sh
 ```
 
 脚本将地址和设备凭证存到独立的 `$HOME/.config/openhtml/curlrc`，权限为 `0600`。不会修改全局 `~/.curlrc`。
-每台电脑有独立凭证。设备丢失时，在「设备」页吊销即可。重新配对会替换本机配置。
+每台电脑有独立凭证。设备丢失时，在「设备」页吊销即可。脚本不会覆盖已有配置。重新配对前，请用户自行移走已失效的旧配置。
+
+远程 Agent 可以只显示激活地址和临时码，用户在自己的设备上登录 `/activate`，输入配对码后核对名称，批准或拒绝。
+
+```sh
+curl -qfsS https://drop.example.com/auth/setup | OPENHTML_DEVICE_NAME="办公电脑" OPENHTML_NO_BROWSER=1 sh
+```
+
+CI 或其他工具可以在管理台「设备」页创建命名 API Key，完整值仅显示一次。设备和手动创建的 Key
+权限相同，可以重命名或单独吊销。吊销不会删除站点，也不会将站点移交给同名新设备。
 
 ## 给 AI Agent 安装发布 Skill
 
-在克隆后的仓库根目录执行一行命令。
+从 [官方仓库 zsio/openhtml](https://github.com/zsio/openhtml) 安装。
 
 ```sh
-npx skills add ./skills/openhtml -g
+npx skills add zsio/openhtml --skill openhtml -g
 ```
 
-若仓库已在 GitHub 发布，可用 `npx skills add <owner>/openhtml -g`，将 `<owner>` 换成实际用户名或组织名。
 [内置 Skill](skills/openhtml/SKILL.md) 可安装到 `~/.agents/skills/openhtml`。安装后可以用自然语言发布站点。
 
 > 把这份可公开的 HTML 演示文稿用 OpenHTML 分享 24 小时，生成新网址，确认能打开后把链接给我。
@@ -99,7 +114,7 @@ curl -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
 | 永久与锁定 | Pin 取消过期时间。取消 Pin 后重新按默认时长计时，默认永久时取 7 天。锁定阻止覆盖和设备删除，管理员仍可确认销毁。 |
 
 不使用配对文件时，可向管理域名直接发送 `PUT /`、`PUT /my-app?ttl=24h`、`DELETE /my-app`，或 `PUT /_deploy` 和 `DELETE /_deploy`。
-支持 Bearer 和 HTTP Basic（如 netrc 的 password 字段）。请勿将密钥写入公开脚本、URL、调试输出或浏览器存储。
+Bearer 和 HTTP Basic 只接受设备 API Key，不能使用管理员账号密码。请勿将密钥写入公开脚本、URL、调试输出或浏览器存储。
 只有管理员可以查看设备、批准授权、修改配置或管理其他设备的站点。
 
 | 状态 | 下一步 |
@@ -138,12 +153,12 @@ D1 只保存设备令牌摘要和短掩码。删除云端文件无法撤回访�
 
 ### 配置与限制
 
-Worker 仅绑定 `BUCKET`、`DB`、`ASSETS` 和唯一 Secret `ADMIN_TOKEN`。
+Worker 仅绑定 `BUCKET`、`DB`、`ASSETS`。管理员密码经独立随机盐和 PBKDF2 处理。会话令牌只存摘要，退出时立即撤销。
 管理台「设置」页保存后，D1 在下个请求生效。更改域名前先处理 Worker 路由、DNS 与证书。不要将曾用于不可信预览的主机名改为管理台地址。
 
 | D1 设置 | 初始值 | 用途 |
 | --- | --- | --- |
-| `base_domain` | 空 | 部署时设置，或首次在 `drop.<域名>` 用管理员密钥认证成功时推导 |
+| `base_domain` | 空 | 部署时设置，或首次在 `drop.<域名>` 完成初始化时推导 |
 | `admin_subdomain` | `drop` | 管理台和部署入口 |
 | `preview_prefix` | `p-` | 留空使用 `<slug>.<根域名>`，修改会改变已有链接 |
 | `default_ttl` | `7d` | 新站点默认有效期 |
@@ -162,11 +177,11 @@ Worker 仅绑定 `BUCKET`、`DB`、`ASSETS` 和唯一 Secret `ADMIN_TOKEN`。
 
 ```sh
 pnpm install --frozen-lockfile
-test -f .dev.vars || cp .dev.vars.example .dev.vars
+node scripts/init-admin.mjs --local  # 仅在首次建号时执行，需先停止 dev 服务
 pnpm dev
 ```
 
-打开终端输出的 `http://localhost:5173`，用 `.dev.vars` 中的开发密钥登录。示例密钥仅用于本地回环地址。
+打开终端输出的 `http://localhost:5173`，用脚本输出的本机文件中的一次性码创建账号。已初始化则直接登录。
 本地 D1 会自动初始化，R2 和 D1 都由本机模拟。无需设置真实域名或登录 Cloudflare。
 本地预览使用 `http://<slug>.localhost:5173`，不加远端前缀。只在裸 `http://localhost` 使用开发 Cookie。
 

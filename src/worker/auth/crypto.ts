@@ -26,22 +26,12 @@ export async function equal(a: string, b: string) {
 }
 
 export const SESSION_SECONDS = 7 * 86400;
-async function sign(secret: string, value: string) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
+export async function passwordHash(password: string, salt = randomHex(16)) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", iterations: 600000, salt: encoder.encode(salt) },
+    key,
+    256,
   );
-  return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
-}
-export async function session(secret: string, origin: string) {
-  const content = `${Date.now() + SESSION_SECONDS * 1000}.${randomHex(16)}`;
-  return `${content}.${await sign(secret, origin + "/" + content)}`;
-}
-export async function verifySession(secret: string, origin: string, cookie: string) {
-  const [expires, nonce, mac] = cookie.split(".");
-  if (!expires || !nonce || !mac || !(Number(expires) > Date.now())) return false;
-  return equal(mac, await sign(secret, `${origin}/${expires}.${nonce}`));
+  return salt + "." + hex(bits);
 }

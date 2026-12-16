@@ -2,7 +2,7 @@ import { createMiddleware } from "hono/factory";
 import { getCookie, setCookie } from "hono/cookie";
 import type { AppContext, AppEnv, Principal } from "../env";
 import { initializeDomain } from "../db/settings";
-import { equal, SESSION_SECONDS, sha256, verifySession } from "./crypto";
+import { randomHex, SESSION_SECONDS, sha256 } from "./crypto";
 
 function local(url: URL) {
   return url.protocol === "http:" && url.hostname === "localhost";
@@ -10,7 +10,26 @@ function local(url: URL) {
 function sessionName(url: URL) {
   return local(url) ? "openhtml_session" : "__Host-openhtml_session";
 }
-export function setSession(c: AppContext, value: string) {
+export async function startSession(c: AppContext, revision: number) {
+  const token = randomHex();
+  const result = await c.env.DB.prepare(
+    "INSERT INTO admin_sessions SELECT ?, ?, revision, ? FROM administrator WHERE id=1 AND revision=? AND username IS NOT NULL",
+  )
+    .bind(await sha256(token), c.var.url.origin, Date.now() + SESSION_SECONDS * 1000, revision)
+    .run();
+  if (!result.meta.changes) return false;
+  setSession(c, token);
+  return true;
+}
+export async function endSession(c: AppContext) {
+  const token = getCookie(c, sessionName(c.var.url));
+  if (token)
+    await c.env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash=?")
+      .bind(await sha256(token))
+      .run();
+  setSession(c, "");
+}
+function setSession(c: AppContext, value: string) {
   const url = c.var.url;
   setCookie(c, sessionName(url), value, {
     secure: !local(url),
@@ -36,13 +55,11 @@ function credential(header: string) {
   }
 }
 async function identify(c: AppContext): Promise<Principal | undefined> {
-  const secret = c.env.ADMIN_TOKEN;
   const auth = c.req.header("Authorization");
   const url = c.var.url;
   if (auth) {
     const token = credential(auth);
     if (!token) return;
-    if (secret && (await equal(token, secret))) return { kind: "admin" };
     const device = await c.env.DB.prepare(
       "UPDATE devices SET last_used_at = ? WHERE token_hash = ? RETURNING id, name",
     )
@@ -52,7 +69,13 @@ async function identify(c: AppContext): Promise<Principal | undefined> {
     return;
   }
   const cookie = getCookie(c, sessionName(url));
-  if (!secret || !cookie || !(await verifySession(secret, url.origin, cookie))) return;
+  if (!cookie || !/^[a-f0-9]{64}$/.test(cookie)) return;
+  const session = await c.env.DB.prepare(
+    "SELECT 1 FROM admin_sessions s JOIN administrator a ON a.id=1 AND a.revision=s.revision WHERE s.token_hash=? AND s.origin=? AND s.expires_at>? AND a.username IS NOT NULL",
+  )
+    .bind(await sha256(cookie), url.origin, Date.now())
+    .first();
+  if (!session) return;
   if (!["GET", "HEAD"].includes(c.req.method) && c.req.header("Origin") !== url.origin) return;
   return { kind: "admin" };
 }
@@ -68,7 +91,7 @@ export const authenticate = (adminOnly = false) =>
         `401 Unauthorized — OpenHTML
 Check pairing with: test -f "$HOME/.config/openhtml/curlrc"
 Never read or print that file. If present, retry with curl -K "$HOME/.config/openhtml/curlrc" -T demo.html
-If missing or revoked, ask the user for their OpenHTML admin domain and pair on that trusted host:
+If missing or revoked, ask the user for their OpenHTML admin domain and pair on that trusted host. Share only the /activate address and temporary code:
 curl -fsSL ${c.var.url.origin}/auth/setup | sh
 `,
         401,

@@ -1,8 +1,8 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import schema from "../../../migrations/0001_init.sql?raw";
 import versions from "../../../migrations/0002_versions.sql?raw";
+import accounts from "../../../migrations/0003_accounts.sql?raw";
 
-// Replaying both migrations is safe for an empty DB and a v1 snapshot.
 export function statements(sql: string) {
   return sql
     .replace(/^--.*$/gm, "")
@@ -12,5 +12,5 @@ export function statements(sql: string) {
 }
 
 export async function bootstrap(db: D1Database) {
-  await db.batch([schema, versions].flatMap(statements).map((statement) => db.prepare(statement)));
+  await db.batch([schema, versions, accounts].flatMap(statements).map((statement) => db.prepare(statement)));
 }

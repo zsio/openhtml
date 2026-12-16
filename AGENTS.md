@@ -56,15 +56,15 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 ### Worker
 
 - `src/worker/index.ts` owns the top-level Hono host boundary and the `fetch` and `scheduled` handlers.
-- `src/worker/env.ts` defines the four bindings, request variables and authenticated principals.
+- `src/worker/env.ts` defines the three bindings, request variables and authenticated principals.
 - `src/worker/db/schema.ts` bootstraps a fresh local D1 from the migration using prepared statements.
 - `src/worker/db/settings.ts` loads settings per request, validates names and builds preview URLs.
 - `src/worker/db/sites.ts` owns version publication, conditional deletion, expiry and garbage retries.
 - `src/worker/storage/adapter.ts` defines `StorageAdapter`. Implement future S3 or Docker storage here as siblings.
 - `src/worker/storage/r2.ts` adapts known-length streams, object reads and paginated prefix deletion.
 - `src/worker/storage/memory.ts` provides a deterministic in-memory test implementation.
-- `src/worker/auth/crypto.ts` generates secrets, SHA-256 digests and signed, expiring sessions.
-- `src/worker/auth/middleware.ts` checks Bearer, Basic and cookies, admin roles and the 401 recovery hint.
+- `src/worker/auth/crypto.ts` generates secrets, SHA-256 digests and salted PBKDF2 password hashes.
+- `src/worker/auth/middleware.ts` checks device keys and server-side sessions, admin roles and the 401 recovery hint.
 - `src/worker/auth/setup-script.ts` generates the POSIX pairing script and writes the private curl config.
 - `src/worker/archive/sniff.ts` selects single HTML, TAR, gzip or ZIP from the first 512 bytes.
 - `src/worker/archive/reader.ts` bounds reads and streams individual entries with backpressure.
@@ -90,7 +90,10 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 - `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
 - `src/web/styles.css` owns the responsive light theme.
 - `scripts/check-routes.mjs` lists routes and custom domains via the pinned cf client and its active profile.
-- `scripts/bootstrap-device.mjs` provisions the first device using authenticated cf and exclusive local creation.
+- `scripts/init-admin.mjs` issues a short-lived setup code before the first account exists. Never ask for the code or password.
+- `migrations/0003_accounts.sql` and `src/worker/auth/account.ts` own single-admin setup, login and password rotation.
+  Browser sessions and device API keys are distinct. Never authorize a device directly through D1 or accept administrator passwords as API keys.
+  The official Skill source is `zsio/openhtml --skill openhtml`.
 - `skills/openhtml/SKILL.md` is the globally installable publishing skill.
 - `test/fixture.ts` provides isolated D1 and request fixtures. `test/auth.test.ts` covers sessions and pairing.
 - `test/deploy.test.ts` covers routing, ownership, expiration, concurrency and preview semantics.
@@ -106,7 +109,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 2. Keep `worker.assets.runWorkerFirst: true` and the `ASSETS` binding.
    Only the exact admin origin or bare localhost may reach `env.ASSETS.fetch`.
    A preview, unknown host, missing file or expired link must never receive dashboard assets or API handlers.
-3. Limit Worker bindings to `BUCKET`, `DB`, `ASSETS` and the single secret `ADMIN_TOKEN`.
+3. Limit Worker bindings to `BUCKET`, `DB`, `ASSETS` only.
    Store `base_domain`, `admin_subdomain`, `preview_prefix`, `default_ttl` and `max_upload_mb` in D1.
 4. Route every site object read, write and delete through `StorageAdapter`. Keep R2 calls out of business code.
    Stage each upload under a fresh version. Publish with an atomic D1 ownership/version/lock check.
@@ -125,7 +128,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 
 ## 5. Development and verification
 
-Install with `pnpm install --frozen-lockfile`. For local work use `.dev.vars.example` only if `.dev.vars` is absent.
+Install with `pnpm install --frozen-lockfile`. For a new local account run `node scripts/init-admin.mjs --local` before starting Vite.
 Never commit credentials. After every code change complete all four checks before reporting completion.
 
 - `pnpm dev` — run locally, verify the dashboard and an isolated `<slug>.localhost` request, then stop as needed.

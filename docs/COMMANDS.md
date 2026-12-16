@@ -75,17 +75,36 @@ prepared=$(printf '%s' "$current" | jq -c '{action:"publish.prepare",site_id:.da
 
 ### 管理员专用 RPC
 
-仅向已确认的管理域名发请求。管理员通过独立的安全输入给 curl 提供授权头，不能把管理员令牌写入设备配置。读取示例从标准输入接收完整 Authorization 头。
+管理员账号密码只在登录时提交。管理操作使用会话 Cookie，写请求必须附带同源 Origin。
+下列 Bash 示例由管理员自己在私密终端执行。设备和 Agent 走上方配对流程，无需掌握密码。
+初始化时将 `login` 改为 `setup`，额外在 JSON 正文中通过安全输入传入 `code`。不要把密码、初始化码或会话放进参数或日志。
 
-```sh
-curl -qfsS -H @- https://drop.example.com/api/devices
+```bash
+(
+  set -euo pipefail
+  set +x
+  umask 077
+  base=https://drop.example.com
+  jar=$(mktemp)
+  trap 'rm -f "$jar"' EXIT
+  read -r -p '管理员账号 ' account
+  read -rs -p '管理员密码 ' password
+  printf '%s' "$password" | jq -Rs --arg username "$account" '{username:$username,password:.}' |
+    curl -qfsS -c "$jar" -H "Origin: $base" -H 'Content-Type: application/json' --data-binary @- "$base/api/auth/login"
+  unset password
+  curl -qfsS -b "$jar" "$base/api/devices"
+  curl -qfsS -b "$jar" -H "Origin: $base" -X POST "$base/api/auth/logout"
+)
 ```
 
 | 网页 | HTTP 调用 |
 | --- | --- |
+| 首次设置 | GET /api/auth/state 返回 locked、setup 或 ready。POST /api/auth/setup 提交 code、username、password，创建唯一管理员并登录 |
+| 修改密码 | POST /api/auth/password 提交 current、password。所有网页会话失效，设备 Key 保留 |
 | 管理登录、会话、退出 | POST /api/auth/login，GET /api/auth/session，POST /api/auth/logout |
 | 配对申请、轮询 | POST /api/auth/device/start 和 /poll，由安装脚本处理 |
-| 审批设备 | GET /api/auth/device/:code，POST /api/auth/device/:code/approve |
+| 审批设备 | GET /api/auth/device/:code，POST /api/auth/device/:code/approve 或 /reject |
+| 创建、重命名 API Key | POST /api/devices 或 PATCH /api/devices/:id，JSON 字段 name。只在创建时返回一次完整 token，妥善保管 |
 | 设备列表、吊销 | GET /api/devices，DELETE /api/devices/:id |
 | 域名、有效期、上传上限 | GET /api/settings，PUT /api/settings 提交完整原五项，不会覆盖扩展策略 |
 

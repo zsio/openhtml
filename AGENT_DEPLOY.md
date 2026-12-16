@@ -5,7 +5,7 @@
 
 只有服务端部署、升级和基础设施维护使用 Cloudflare 权限。Agent 全程使用命令行，不自动操作控制台。
 Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目录、仓库、D1 或 Worker。
-首次部署可顺带注册首台设备。其他设备通过 OpenHTML 配对，后续发布和管理站点都不需要 cf。
+首次部署后由用户设置管理员账号和密码。包括首台电脑在内，所有设备均须管理员批准配对，后续发布和管理站点都不需要 cf。
 命令在仓库根目录运行，已按 Node 24 LTS、`cf 1.1.0` 和 `@cloudflare/vite-plugin 2.0.3` 核对。
 以下大写名称是本次操作的本地 Shell 变量，由 Agent 根据查询结果填写。不要把它们添加到 Worker。
 禁止打印密钥到日志、提交本机配置、读取用户的 curlrc 或使用 `--force` 跳过资源冲突。
@@ -39,7 +39,7 @@ pnpm exec cf auth create openhtml --no-browser --scopes user:read account:read z
 pnpm exec cf auth whoami --profile openhtml
 ```
 
-选用此配置时运行 `export CLOUDFLARE_AUTH_PROFILE=openhtml`。只读配置不能用于部署或注册首台设备。
+选用此配置时运行 `export CLOUDFLARE_AUTH_PROFILE=openhtml`。只读配置不能用于部署或签发初始化码。
 用户要求部署且已同意授权范围时，可以直接创建独立部署配置，跳过只读配置。OAuth 权限可能涉及同账号其他资源，
 先说明范围并让管理员核对。不要覆盖已有配置。请在同一终端执行后续命令。
 
@@ -113,9 +113,10 @@ pnpm exec cf d1 create --name openhtml-db
 DB_ID='替换为 D1 UUID'
 pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0001_init.sql)"
 pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0002_versions.sql)"
+pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0003_accounts.sql)"
 ```
 
-旧实例先按 [迁移与回退指南](docs/UPGRADE.md) 核对备份和停写窗口，升级现有 0001 库只执行 0002。保留管理域名及临时访问域名路由。
+旧实例先按 [迁移与回退指南](docs/UPGRADE.md) 核对备份和停写窗口，从 0001 升级依次执行 0002、0003，从 0002 升级只执行 0003。保留管理域名及临时访问域名路由。
 
 仅在新实例上写入用户确认的值。旧实例先查询当前设置，避免每次升级重置它们。
 
@@ -124,7 +125,7 @@ pnpm exec cf d1 query "$DB_ID" --sql "UPDATE settings SET value=CASE key WHEN 'b
 pnpm exec cf d1 query "$DB_ID" --sql "SELECT key,value FROM settings ORDER BY key"
 ```
 
-编辑 `cloudflare.config.ts`，保留原 `entrypoint`、兼容性标志、`assets.runWorkerFirst: true`、`workersDev: false` 和四个绑定。
+编辑 `cloudflare.config.ts`，保留原 `entrypoint`、兼容性标志、`assets.runWorkerFirst: true`、`workersDev: false` 和三个绑定。
 将 `worker.env.DB` 改成 `bindings.d1({ name: "openhtml-db", id: "实际 UUID" })`，核对桶名。
 把 `worker.triggers` 改为下列数组并替换示例域名与管理台名称。路由的 `zone` 使用实际 Zone 名。
 
@@ -144,8 +145,6 @@ pnpm exec cf deploy --prebuilt --dry-run
 ```
 
 核对产物路径 `.cloudflare/output/v1/`、目标账号、两个路由、数据库 UUID、桶与 Static Assets。
-已有实例如已设置 `ADMIN_TOKEN`，使用 `pnpm exec cf workers secrets list --worker openhtml` 核对名称，
-再执行 `pnpm exec cf deploy --prebuilt`。首次部署在下一步将密钥和应用一起提交。
 每次修改配置后重新构建，`--prebuilt` 只消费最近一次构建结果。
 
 若真实部署明确报告 Cron Trigger 达到[账号上限](https://developers.cloudflare.com/workers/platform/limits/)，
@@ -153,34 +152,13 @@ pnpm exec cf deploy --prebuilt --dry-run
 告诉用户过期访问仍返回 410 并安排清理，未再访问的对象与待回收版本需恢复定时任务才能自动回收。
 若失败发生在上传之后，先检查已生效的版本和密钥，避免重复创建或轮换凭证。
 
-## Step 5 · 首次部署密钥和代理 DNS
-
-下列命令限新实例。在用户可见的私密本地终端执行，关闭命令跟踪，不把密钥粘贴到 Agent 对话。
-临时 JSON 权限由 `umask 077` 保护。`--secrets-file` 随版本写入唯一的 Worker Secret。
-成功后只向用户终端打印一次，请用户立即存入密码管理器。
-若 Agent 运行环境无法直连用户终端，改为将密钥存入用户可访问的本地 0600 文件，告知其路径，保存后由用户移除。
+## Step 5 · 发布 Worker、配置代理 DNS 并初始化账号
 
 ```sh
-(
-  set -eu
-  set +x
-  umask 077
-  secret_dir=$(mktemp -d)
-  secret_file="$secret_dir/secrets.json"
-  secret="oh_admin_$(openssl rand -hex 32)"
-  printf '{"ADMIN_TOKEN":"%s"}\n' "$secret" > "$secret_file"
-  if pnpm exec cf deploy --prebuilt --secrets-file "$secret_file"; then
-    printf 'OpenHTML ADMIN_TOKEN = %s\n' "$secret" > /dev/tty
-    rm -f "$secret_file"
-    rmdir "$secret_dir"
-  else
-    printf '部署未确认完成。请保留本机密钥文件供重试 %s\n' "$secret_file" >&2
-    exit 1
-  fi
-)
+pnpm exec cf deploy --prebuilt
 ```
 
-若需重试，复用本次保留的文件。已有实例不要生成新密钥，除非用户明确要求轮换。
+新版不接收管理员密钥。旧版升级先按 [升级指南](docs/UPGRADE.md) 处理。
 更新 DNS 前再次核对 Step 3。仅对**缺少且已确认**的记录逐项创建橙云代理，绝不改写既有记录。
 
 ```sh
@@ -195,6 +173,19 @@ curl -fsS "https://$HOST/llms.txt"
 临时验证 HTTPS，其中 IP 取自该主机最新的公共 A 记录。不要把地址写入设备配置或 hosts。
 缓存到期后去掉 `--resolve` 再验收，单独报告尚未恢复的本机解析。
 
+确认管理台 HTTPS 正常后，用 `curl -qfsS "https://$HOST/api/auth/state"` 查询初始化状态。
+`ready` 表示已有账号，不执行初始化。`setup` 表示已有有效初始化码，请部署者在原私有文件中查看。
+仅在 `locked` 且确认是目标实例时运行：
+
+```sh
+node scripts/init-admin.mjs "$DB_ID"
+```
+
+脚本只向 D1 写入一次性码的 SHA-256 摘要和到期时间。把脚本输出的本机私有文件路径交给用户，
+不要读取或转发码值。请用户在 30 分钟内自己打开 `https://$HOST/login`，输入初始化码、
+管理员账号和至少 12 个字符的密码，成功后移除临时文件。不要向用户索取密码。
+失效后只能在尚未建号时重发。再次查询状态为 `ready` 才进入配对。
+
 ## Step 6 · 首台电脑、全局 Skill 与全链路验收
 
 只允许使用以下方式检查配对状态。
@@ -203,12 +194,13 @@ curl -fsS "https://$HOST/llms.txt"
 test -f "$HOME/.config/openhtml/curlrc"
 ```
 
-- 文件不存在时，运行 `node scripts/bootstrap-device.mjs "$HOST" "$DB_ID"`。脚本通过已认证的 cf 注册本机，
-  D1 仅接收设备令牌的 SHA-256 和短掩码，本地文件以 0600 独占创建，无需浏览器批准。
+- 文件不存在时运行 `curl -qfsS "https://$HOST/auth/setup" | OPENHTML_NO_BROWSER=1 OPENHTML_DEVICE_NAME="Codex" sh`。
+  仅向用户展示 `https://$HOST/activate` 和临时配对码。用户登录、输入码、检查名称并批准后，脚本自动领取独立 API Key。
+  不传 `OPENHTML_NO_BROWSER` 时，支持的桌面环境会打开已填码的确认页。拒绝或超时不生成凭证。
 - 文件已存在时，绝不打开、解析、打印或覆盖它。先请用户确认它对应本实例，再用它验收。
   若它指向其他实例，可在独立 HOME 下运行 `curl -fsSL "https://$HOST/auth/setup" | sh` 并由用户批准，
   同一 HOME 下执行测试。切勿把新站点传到未确认的实例。
-- 询问是否安装全局 Skill。用户同意后，在仓库根运行 `npx --yes skills add ./skills/openhtml -g -a codex -y`，
+- 询问是否安装全局 Skill。用户同意后，运行 `npx --yes skills add zsio/openhtml --skill openhtml -g -a codex -y`，
   将 `codex` 换成用户实际使用的 Agent。确认 `~/.agents/skills/openhtml/SKILL.md` 存在。已安装的自定义版本先核对再更新。
 
 在已确认的配对环境中用一个真实的临时页面验收。检查返回值为所选 Zone 下的预览 HTTPS URL 后再访问，

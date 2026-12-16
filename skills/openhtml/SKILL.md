@@ -26,12 +26,12 @@ server, help them clone OpenHTML and follow `AGENT_DEPLOY.md` in that checkout.
 Use the confirmed HTTPS hostname only, without a path, query or shell syntax.
 
 ```sh
-curl -fsSL https://drop.example.com/auth/setup | sh
+curl -qfsS https://drop.example.com/auth/setup | OPENHTML_NO_BROWSER=1 OPENHTML_DEVICE_NAME="OpenHTML Agent" sh
 ```
 
-The app opens or prints an approval URL. Tell the user to compare the displayed
-code and device name, sign in, and approve within ten minutes. Wait for completion
-and repeat the existence check. Never ask for the admin key or device token.
+Share only the printed /activate URL and temporary code. Ask the user to sign in, enter the code, compare the displayed
+code and device name, and approve within ten minutes. Wait for completion
+and repeat the existence check. Never ask for the setup code, password, poll secret or device token.
 
 ## 2. Select the public artifact
 

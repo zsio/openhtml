@@ -3,12 +3,16 @@ import { Miniflare } from "miniflare";
 import { createApp } from "../src/worker";
 import type { Env } from "../src/worker/env";
 import { MemoryStorage } from "../src/worker/storage/memory";
-import { sha256 } from "../src/worker/auth/crypto";
+import { sha256, passwordHash } from "../src/worker/auth/crypto";
 import { loadSettings } from "../src/worker/db/settings";
 
 export const origin = "https://drop.example.com";
 export const admin = "admin-test-only";
-export const bearer = (token = admin) => ({ Authorization: "Bearer " + token });
+const cookie = "a".repeat(64);
+export const bearer = (token = admin): Record<string, string> =>
+  token === admin
+    ? { Cookie: "__Host-openhtml_session=" + cookie, Origin: origin }
+    : { Authorization: "Bearer " + token };
 export const json = (body: object): RequestInit => ({
   headers: { ...bearer(), "content-type": "application/json" },
   body: JSON.stringify(body),
@@ -24,7 +28,9 @@ export function fixture(scanner?: import("../src/worker/archive/scanner").Scanne
     await Promise.all(jobs.splice(0));
   }
   const db = () => env.DB;
+  let digest: string;
   beforeAll(async () => {
+    digest = await passwordHash(admin);
     mf = new Miniflare({
       cf: false,
       enableDevRegistry: false,
@@ -46,7 +52,6 @@ export function fixture(scanner?: import("../src/worker/archive/scanner").Scanne
     env = {
       DB: (await mf.getD1Database("DB")) as unknown as Env["DB"],
       BUCKET: (await mf.getR2Bucket("BUCKET")) as unknown as Env["BUCKET"],
-      ADMIN_TOKEN: admin,
       ASSETS: { fetch: async () => new Response("ADMIN_ASSETS") },
     };
     await loadSettings(env.DB);
@@ -55,8 +60,16 @@ export function fixture(scanner?: import("../src/worker/archive/scanner").Scanne
     await drain();
     storage.objects.clear();
     await env.DB.batch([
-      ...["devices", "device_codes", "sites", "garbage", "uploads"].map((name) =>
-        env.DB.prepare("DELETE FROM " + name),
+      ...["devices", "device_codes", "sites", "garbage", "uploads", "admin_sessions", "attempts"].map(
+        (name) => env.DB.prepare("DELETE FROM " + name),
+      ),
+      env.DB.prepare(
+        "UPDATE administrator SET username='owner',password_hash=?,revision=1,setup_hash=NULL,setup_expires_at=NULL",
+      ).bind(digest),
+      env.DB.prepare("INSERT INTO admin_sessions VALUES(?,?,1,?)").bind(
+        await sha256(cookie),
+        origin,
+        Date.now() + 60000,
       ),
       env.DB.prepare(
         "UPDATE policies SET retain=3,cache='revalidate',max_files=500,max_file_mb=20,max_expanded_mb=100",

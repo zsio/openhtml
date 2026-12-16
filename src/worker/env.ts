@@ -7,7 +7,6 @@ export interface Env {
   BUCKET: R2Bucket;
   DB: D1Database;
   ASSETS: { fetch(request: Request): Promise<Response> };
-  ADMIN_TOKEN: string;
 }
 export type Principal = { kind: "admin" } | { kind: "device"; id: string; name: string };
 export type AppEnv = {

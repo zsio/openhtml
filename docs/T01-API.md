@@ -10,7 +10,7 @@
 
 | 现有入口 | 当前调用方和行为 |
 | --- | --- |
-| 登录页 `/login` · `POST /api/auth/login` | 管理员密钥换管理会话。会话查询 `GET /api/auth/session` 和退出 `POST /api/auth/logout` 仅管理员 |
+| 登录页 `/login` · `POST /api/auth/login` | 管理员账号密码换管理会话。会话查询 `GET /api/auth/session` 和退出 `POST /api/auth/logout` 仅管理员 |
 | `GET /auth/setup`、`GET /llms.txt` | 公开安装脚本与使用说明。获取说明不会授权 |
 | `POST /api/auth/device/start`、`POST /api/auth/device/poll` | 可匿名发起配对。轮询需要私有 secret，管理员批准后仅能兑换一次，配对码单独无效 |
 | `/approve/:code` · `GET /api/auth/device/:code`、`POST /api/auth/device/:code/approve` | 仅管理员查看与批准 |
@@ -22,7 +22,7 @@
 | `DELETE /_deploy`、`DELETE /:slug` | 管理员可删全部，设备只能删自己的未锁定站点 |
 | 预览域名 `GET/HEAD /*` | 任何人可读有效站点。过期返回 410，回收后 404。管理身份不会给访客额外权限 |
 
-[配对脚本](../src/worker/auth/setup-script.ts) 和 [首台设备脚本](../scripts/bootstrap-device.mjs) 都把目标固定为管理域名的 `/_deploy`。不要给 `curl -K` 再追加另一个 URL，避免多发请求或把授权头带到另一主机。无需读取本机私有配置。
+[配对脚本](../src/worker/auth/setup-script.ts)把目标固定为管理域名的 `/_deploy`。不要给 `curl -K` 再追加另一个 URL，避免多发请求或把授权头带到另一主机。无需读取本机私有配置。
 
 **现存覆盖风险。** [在线说明生成器](../src/worker/routes/meta.ts) 用固定的 `X-Slug: my-app` 演示上传，重复执行可能覆盖同名内容，旧版随后被清理。省略 TTL 时只有永久站点继承永久，其余重新计时。T03 应把默认示例改为随机地址，另列显式更新示例，并同步管理台终端说明、README 和发布 Skill。
 

@@ -3,11 +3,12 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { z } from "zod";
+import { state, signIn, limited, changePassword } from "../auth/account";
 import { CODE } from "../../shared/constants";
 import type { Device, PairRequest, Settings } from "../../shared/types";
-import { equal, randomHex, randomId, session, sha256 } from "../auth/crypto";
-import { authenticate, setSession } from "../auth/middleware";
-import { adminHost, initializeDomain, settingsSchema, updateSettings, validSlug } from "../db/settings";
+import { randomHex, randomId, sha256 } from "../auth/crypto";
+import { authenticate, endSession } from "../auth/middleware";
+import { adminHost, settingsSchema, updateSettings, validSlug } from "../db/settings";
 import { describe, expired, findSite, siteQuery, type SiteRow } from "../db/sites";
 import type { AppEnv } from "../env";
 import { checkSlug, destroy, expiry, publish } from "./deploy";
@@ -24,21 +25,40 @@ const small = bodyLimit({ maxSize: 8192 });
 const admin = authenticate(true);
 const missingCode = "配对码无效或已过期，请在终端重新发起配对";
 
+const username = z.string().trim().min(1).max(64);
+const password = z.string().min(12).max(128);
+const deviceName = z.string().trim().min(1).max(80);
 export const api = new Hono<AppEnv>()
-  .post("/auth/login", small, json(z.object({ token: z.string().min(1) })), async (c) => {
-    const secret = c.env.ADMIN_TOKEN;
-    if (!secret || !(await equal(c.req.valid("json").token, secret)))
-      return c.json({ error: "管理员密钥不正确" }, 401);
-    await initializeDomain(c);
-    setSession(c, await session(secret, c.var.url.origin));
-    return c.json({ ok: true });
-  })
-  .post("/auth/logout", admin, (c) => {
-    setSession(c, "");
+  .get("/auth/state", (c) => state(c))
+  .post(
+    "/auth/setup",
+    small,
+    json(z.strictObject({ username, password, code: z.string().trim().min(1).max(128) })),
+    (c) => {
+      const input = c.req.valid("json");
+      return signIn(c, input, input.code);
+    },
+  )
+  .post("/auth/login", small, json(z.strictObject({ username, password: z.string().min(1).max(128) })), (c) =>
+    signIn(c, c.req.valid("json")),
+  )
+  .post(
+    "/auth/password",
+    admin,
+    small,
+    json(z.strictObject({ current: z.string().min(1).max(128), password })),
+    (c) => {
+      const input = c.req.valid("json");
+      return changePassword(c, input.current, input.password);
+    },
+  )
+  .post("/auth/logout", admin, async (c) => {
+    await endSession(c);
     return c.json({ ok: true });
   })
   .get("/auth/session", admin, (c) => c.json({ ok: true }))
   .post("/auth/device/start", small, async (c) => {
+    if (await limited(c, "pair")) return c.json({ error: "请求过多，请稍后重试" }, 429);
     const data = await c.req.parseBody();
     const fields = z
       .object({
@@ -104,6 +124,39 @@ export const api = new Hono<AppEnv>()
       .bind(now, c.req.param("code"), now)
       .run();
     if (!result.meta.changes) return c.json({ error: missingCode }, 410);
+    return c.json({ ok: true });
+  })
+  .post("/auth/device/:code/reject", admin, async (c) => {
+    const result = await c.env.DB.prepare(
+      "DELETE FROM device_codes WHERE code=? AND approved_at IS NULL AND expires_at>?",
+    )
+      .bind(c.req.param("code"), Date.now())
+      .run();
+    if (!result.meta.changes) return c.json({ error: missingCode }, 410);
+    return c.json({ ok: true });
+  })
+  .post("/devices", admin, small, json(z.strictObject({ name: deviceName })), async (c) => {
+    const token = "oh_dev_" + randomHex();
+    const id = crypto.randomUUID();
+    await c.env.DB.prepare(
+      "INSERT INTO devices(id,name,system,token_hash,token_prefix,created_at) VALUES(?,?,?,?,?,?)",
+    )
+      .bind(
+        id,
+        c.req.valid("json").name,
+        "API Key",
+        await sha256(token),
+        token.slice(0, 13) + "…",
+        Date.now(),
+      )
+      .run();
+    return c.json({ id, token });
+  })
+  .patch("/devices/:id", admin, small, json(z.strictObject({ name: deviceName })), async (c) => {
+    const result = await c.env.DB.prepare("UPDATE devices SET name=? WHERE id=?")
+      .bind(c.req.valid("json").name, c.req.param("id"))
+      .run();
+    if (!result.meta.changes) return c.json({ error: "设备不存在" }, 404);
     return c.json({ ok: true });
   })
   .get("/devices", admin, async (c) => {

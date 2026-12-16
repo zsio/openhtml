@@ -1,3 +1,4 @@
+import { sha256 } from "../src/worker/auth/crypto";
 import { gzipSync } from "node:zlib";
 import { Miniflare } from "miniflare";
 import { build } from "vite";
@@ -8,10 +9,11 @@ import { pack } from "../src/web/files";
 let runtime: Miniflare;
 const worker = config.worker;
 const host = "http://localhost:5173";
+let sessionHeaders: Record<string, string>;
 const upload = (bytes: Uint8Array) =>
   runtime.dispatchFetch(host + "/_deploy", {
     method: "PUT",
-    headers: { authorization: "Bearer smoke", "x-slug": "sample" },
+    headers: { ...sessionHeaders, "x-slug": "sample" },
     body: bytes,
   });
 
@@ -47,12 +49,24 @@ beforeAll(async () => {
           env: {
             DB: { type: "d1", id: "DB" },
             BUCKET: { type: "r2", name: "BUCKET" },
-            ADMIN_TOKEN: { type: "text", value: "smoke" },
           },
         },
       },
     ],
   });
+  await runtime.dispatchFetch(host + "/api/auth/state");
+  const db = await runtime.getD1Database("DB");
+  await db
+    .prepare("UPDATE administrator SET setup_hash=?,setup_expires_at=?")
+    .bind(await sha256("setup"), Date.now() + 60000)
+    .run();
+  const res = await runtime.dispatchFetch(host + "/api/auth/setup", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "owner", password: "workerd-example", code: "setup" }),
+  });
+  expect(res.status, await res.text()).toBe(200);
+  sessionHeaders = { Cookie: res.headers.get("set-cookie")!.split(";")[0]!, Origin: host };
 });
 afterAll(async () => runtime?.dispose());
 
@@ -72,7 +86,7 @@ test("workerd accepts bsdtar's padded gzip via a real R2 stream and rejects a tr
     (
       await runtime.dispatchFetch(host + "/_deploy", {
         method: "POST",
-        headers: { authorization: "Bearer smoke", "content-type": "application/json" },
+        headers: { ...sessionHeaders, "content-type": "application/json" },
         body: JSON.stringify({ action, ...params }),
       })
     ).json() as Promise<{ data: Record<string, string> }>;
@@ -85,7 +99,7 @@ test("workerd accepts bsdtar's padded gzip via a real R2 stream and rejects a tr
   const broken = await runtime.dispatchFetch(host + "/_deploy", {
     method: "POST",
     headers: {
-      authorization: "Bearer smoke",
+      ...sessionHeaders,
       "content-type": "application/octet-stream",
       "x-upload-id": prep.data.upload_id!,
     },
@@ -101,7 +115,7 @@ test("workerd password preparation and shared link protect assets", async () => 
   const command = async (data: object) =>
     runtime.dispatchFetch(host + "/_deploy", {
       method: "POST",
-      headers: { authorization: "Bearer smoke", "content-type": "application/json" },
+      headers: { ...sessionHeaders, "content-type": "application/json" },
       body: JSON.stringify(data),
     });
   const prep = await command({
@@ -114,7 +128,7 @@ test("workerd password preparation and shared link protect assets", async () => 
   const response = await runtime.dispatchFetch(host + "/_deploy", {
     method: "POST",
     headers: {
-      authorization: "Bearer smoke",
+      ...sessionHeaders,
       "content-type": "application/octet-stream",
       "x-upload-id": data.upload_id,
     },
