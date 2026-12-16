@@ -32,6 +32,15 @@ pnpm exec cf auth whoami
 - 版本不同时先用匿名操作描述运行 `pnpm exec cf cli search "create D1 database"` 等，再读对应帮助。
   配置结构以安装包 `cf/config` 的声明和[程序化配置文档](https://developers.cloudflare.com/cf/projects/cloudflare-config/)为准。
 
+保留现有登录时，先用 `pnpm exec cf auth list` 检查名称。以下为新建独立只读配置的示例，已有同名配置时跳过创建。
+
+```sh
+pnpm exec cf auth create openhtml --no-browser --scopes user:read account:read zone:read dns.read ssl-and-certificates.read d1.read workers-r2.read workers-routes.read workers-scripts.read
+pnpm exec cf auth whoami --profile openhtml
+```
+
+选用此配置时，后续每条远端 cf 查询都追加 `--profile openhtml`。只读配置不能用于部署或注册首台设备。
+
 ## Step 2 · 自动发现可用域名并确认
 
 ```sh
@@ -58,13 +67,16 @@ HOST="$ADMIN.$ZONE"
 pnpm exec cf r2 buckets list
 pnpm exec cf d1 list --name openhtml-db
 pnpm exec cf workers scripts search --name openhtml
+pnpm exec cf workers list --page 1 --per-page 10
 pnpm exec cf dns records list --zone "$ZONE_ID" --name "$HOST"
 pnpm exec cf dns records list --zone "$ZONE_ID" --name "*.$ZONE"
 pnpm exec cf dns records list --zone "$ZONE_ID" --per-page 100 --page 1
 pnpm exec cf ssl certificate-packs list --zone "$ZONE_ID"
 ```
 
-优先用 cf 列出 Workers 路由及自定义域名。当前锁定的 cf 1.1.0 缺少这两条列表命令，单靠 OAuth 登录无法完成下列检查。
+逐页检查 `cf workers list` 返回的每个 Worker 的 `references.domains`，按 `zone_id` 和 `hostname` 核对自定义域名。
+该字段不包含区域路由。cf 1.1.0 的 `workers triggers` 只有 deploy，不能用写操作探测路由。
+下列命令单独查询区域路由，并交叉核对自定义域名。
 仅当部署环境已通过标准环境变量 `CLOUDFLARE_API_TOKEN` 为 cf 授权时，才可用下列只读命令复用同一身份。
 仅有 OAuth 时，报告缺少的 CLI 能力并停在远端写入之前。不要要求用户为 OpenHTML 另存令牌。
 
