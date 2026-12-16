@@ -5,6 +5,9 @@ description: Share an AI-created HTML presentation, report, dashboard or lesson,
 
 # Publish with OpenHTML
 
+Use the existing OpenHTML service directly. Never request Cloudflare credentials, install cf,
+or run server provisioning for publishing, site management or device pairing.
+
 ## 1. Check pairing silently
 
 Run this exact existence check first.

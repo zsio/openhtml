@@ -3,7 +3,9 @@
 本流程供本地 AI Agent 执行。团队管理员搭建一次后，办公人员就可以通过已配对的助手或管理台分享 HTML 演示文稿和报告。只有在用户要求部署服务端时才操作云资源。
 若用户要把一个网页发到已有实例，请直接使用 [发布 Skill](./skills/openhtml/SKILL.md)。
 
-Agent 全程使用命令行，不要求浏览器能力，不自动操作控制台。使用仓库锁定的 cf，缺少子命令时从终端调用 Cloudflare API。
+只有服务端部署、升级和基础设施维护使用 Cloudflare 权限。Agent 全程使用命令行，不自动操作控制台。
+Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目录、仓库、D1 或 Worker。
+首次部署可顺带注册首台设备。其他设备通过 OpenHTML 配对，后续发布和管理站点都不需要 cf。
 命令在仓库根目录运行，已按 Node 24 LTS、`cf 1.1.0` 和 `@cloudflare/vite-plugin 2.0.3` 核对。
 以下大写名称是本次操作的本地 Shell 变量，由 Agent 根据查询结果填写。不要把它们添加到 Worker。
 禁止打印密钥到日志、提交本机配置、读取用户的 curlrc 或使用 `--force` 跳过资源冲突。
@@ -20,11 +22,13 @@ pnpm exec cf auth whoami
 
 - 使用 `.node-version` 指定的 Node LTS 和 `package.json` 中的 pnpm 版本，禁止用 Bun 运行 cf。
 - 全局没有 `cf` 时可引导用户执行 `pnpm add --global cf`。仓库内以 `pnpm exec cf` 为准。
-- 完整预检使用管理员通过密钥管理工具注入的 `CLOUDFLARE_API_TOKEN`。限定目标账号和 Zone。
+- 优先复用部署 Agent 已有的 cf 登录。未登录时运行 [`pnpm exec cf auth login --no-browser`](https://developers.cloudflare.com/api/tooling/auth/login/)，
+  将授权链接交给管理员在自己的设备上批准，限时等待，再运行 `pnpm exec cf auth whoami` 核对身份。
+  已登录但权限不足时，用 `pnpm exec cf auth scopes` 诊断，说明缺少的权限，引导管理员为 cf 补授权，不覆盖已有登录。
+- 尽量限定目标账号和 Zone。
   预检需要读取账号、Zone、DNS、SSL 证书、Workers Routes、Workers Scripts、D1 和 R2。
   正式部署另需编辑 DNS、Workers Routes、Workers Scripts、D1 和 R2。不要把令牌发到聊天、写进仓库、传入命令行参数或注入 Worker。
-- 仅做域名发现时可以复用 cf 登录态，或用 `pnpm exec cf auth login --no-browser` 让用户在自己的设备上批准，设置超时。
-  登录成功不代表有全部权限。不要提取 cf 私有凭证。切换凭证后从 Step 1 重新核对账号。
+- 不要提取 cf 私有凭证。切换身份后从 Step 1 重新核对账号。
 - 版本不同时先用匿名操作描述运行 `pnpm exec cf cli search "create D1 database"` 等，再读对应帮助。
   配置结构以安装包 `cf/config` 的声明和[程序化配置文档](https://developers.cloudflare.com/cf/projects/cloudflare-config/)为准。
 
@@ -60,7 +64,9 @@ pnpm exec cf dns records list --zone "$ZONE_ID" --per-page 100 --page 1
 pnpm exec cf ssl certificate-packs list --zone "$ZONE_ID"
 ```
 
-cf 1.1.0 未提供对应的 Workers 路由及自定义域名列表命令。用 Node 从环境读取同一令牌，只发 GET 请求。
+优先用 cf 列出 Workers 路由及自定义域名。当前锁定的 cf 1.1.0 缺少这两条列表命令，单靠 OAuth 登录无法完成下列检查。
+仅当部署环境已通过标准环境变量 `CLOUDFLARE_API_TOKEN` 为 cf 授权时，才可用下列只读命令复用同一身份。
+仅有 OAuth 时，报告缺少的 CLI 能力并停在远端写入之前。不要要求用户为 OpenHTML 另存令牌。
 
 ```sh
 ACCOUNT_ID="$ACCOUNT_ID" ZONE_ID="$ZONE_ID" node --input-type=module <<'NODE'
