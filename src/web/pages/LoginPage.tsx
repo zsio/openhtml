@@ -14,7 +14,7 @@ export function LoginPage() {
     queryFn: () => parseResponse(api.auth.state.$get()),
   });
   const setup = account.data?.state === "setup";
-  const restricted = account.data?.state === "restricted";
+
   const login = useMutation({
     gcTime: 0,
     mutationFn: async (form: HTMLFormElement) => {
@@ -42,17 +42,14 @@ export function LoginPage() {
         }}
       >
         <Brand />
-        <h1>{setup || restricted ? "创建管理员账号" : "登录管理台"}</h1>
+        <h1>{setup ? "创建管理员账号" : "登录管理台"}</h1>
         <ErrorText error={account.error} />
         {account.isPending ? (
           <p role="status">正在检查账号…</p>
-        ) : restricted || account.error ? (
-          <>
-            {restricted && <p className="muted">请连接部署时使用的网络，刷新后创建管理员账号。</p>}
-            <button type="button" className="btn mt-5" onClick={() => account.refetch()}>
-              刷新
-            </button>
-          </>
+        ) : account.error ? (
+          <button type="button" className="btn mt-5" onClick={() => account.refetch()}>
+            刷新
+          </button>
         ) : (
           <>
             <p className="muted">

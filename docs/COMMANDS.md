@@ -99,7 +99,7 @@ prepared=$(printf '%s' "$current" | jq -c '{action:"publish.prepare",site_id:.da
 
 | 网页 | HTTP 调用 |
 | --- | --- |
-| 首次设置 | GET /api/auth/state 返回 setup、restricted（当前网络不可建号）或 ready。POST /api/auth/setup 提交 username、password，创建唯一管理员并登录。重复创建返回 409 |
+| 首次设置 | GET /api/auth/state 返回 setup 或 ready。POST /api/auth/setup 提交 username、password，创建唯一管理员并登录。重复创建返回 409 |
 | 修改密码 | POST /api/auth/password 提交 current、password。所有网页会话失效，设备 Key 保留 |
 | 管理登录、会话、退出 | POST /api/auth/login，GET /api/auth/session，POST /api/auth/logout |
 | 配对申请、轮询 | POST /api/auth/device/start 和 /poll，由安装脚本处理 |

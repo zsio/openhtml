@@ -25,18 +25,10 @@ async function account(c: AppContext) {
   }
 }
 
-async function canInitialize(c: AppContext) {
-  const restriction = import.meta.env.OPENHTML_SETUP_IP_HASH;
-  if (!restriction) return true;
-  const address = c.req.header("CF-Connecting-IP");
-  return !!address && (await sha256(address)) === restriction;
-}
-
 export async function state(c: AppContext) {
   const row = await account(c);
   if (!row) return c.json({ error: "请先完成数据库迁移" }, 409);
   if (row.username !== null) return c.json({ state: "ready" as const });
-  if (!(await canInitialize(c))) return c.json({ state: "restricted" as const });
   return c.json({ state: "setup" as const });
 }
 
@@ -62,7 +54,6 @@ export async function signIn(c: AppContext, input: Credentials, mode: "setup" | 
   let revision = row.revision;
   if (mode === "setup") {
     if (row.username !== null) return c.json({ error: "管理员已创建，请直接登录" }, 409);
-    if (!(await canInitialize(c))) return c.json({ error: "请在部署时使用的网络中创建管理员账号" }, 403);
     const password = await passwordHash(input.password);
     // The original 0003 schema requires the legacy setup fields to be cleared on claim.
     const changed = await c.env.DB.prepare(

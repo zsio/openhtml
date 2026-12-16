@@ -90,7 +90,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 - `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
 - `src/web/styles.css` owns the responsive light theme.
 - `scripts/check-routes.mjs` lists routes and custom domains via the pinned cf client and its active profile.
-- First-run setup uses only a username and password at `/login`. The owner enters them privately. Never request or generate a password for them.
+- First-run setup uses only a username and password at `/login` from any network. Do not require a setup code or a deployment IP. The owner enters them privately. Never request or generate a password for them.
 - `migrations/0003_accounts.sql` and `src/worker/auth/account.ts` own single-admin setup, login and password rotation.
   Browser sessions and device API keys are distinct. Never authorize a device directly through D1 or accept administrator passwords as API keys.
   The official Skill source is `zsio/openhtml --skill openhtml`.

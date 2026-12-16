@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { admin, bearer, fixture, origin } from "./fixture";
 import { sha256 } from "../src/worker/auth/crypto";
 import { loadSettings } from "../src/worker/db/settings";
@@ -183,19 +183,13 @@ describe("account lifecycle", () => {
       await db().prepare("SELECT username,setup_hash,setup_expires_at FROM administrator").first(),
     ).toEqual({ username: setup.username, setup_hash: null, setup_expires_at: null });
   });
-  test("an optional deployment network constraint applies only until setup succeeds", async () => {
+  test("the network can change between first visit, account creation and login", async () => {
     await db().prepare("UPDATE administrator SET username=NULL,password_hash=NULL,revision=0").run();
-    vi.stubEnv("OPENHTML_SETUP_IP_HASH", await sha256("192.0.2.20"));
-    try {
-      expect(await state()).toEqual({ state: "restricted" });
-      expect((await post("auth/setup", setup, { "X-Forwarded-For": "192.0.2.20" })).status).toBe(403);
-      expect((await post("auth/setup", setup, { "CF-Connecting-IP": "192.0.2.21" })).status).toBe(403);
-      expect((await post("auth/setup", setup, { "CF-Connecting-IP": "192.0.2.20" })).status).toBe(200);
-      expect(await state()).toEqual({ state: "ready" });
-      expect((await post("auth/login", setup)).status).toBe(200);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const headers = { "CF-Connecting-IP": "192.0.2.20" };
+    expect(await (await request("/api/auth/state", { headers })).json()).toEqual({ state: "setup" });
+    expect((await post("auth/setup", setup, { "CF-Connecting-IP": "2001:db8::1" })).status).toBe(200);
+    expect(await state()).toEqual({ state: "ready" });
+    expect((await post("auth/login", setup, headers)).status).toBe(200);
   });
   test("older local databases get the account schema on first visit", async () => {
     await db().prepare("DROP TABLE admin_sessions").run();
