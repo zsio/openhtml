@@ -1,8 +1,26 @@
 # OpenHTML
 
-把一个 HTML 文件或前端构建目录变成可分享的临时网站。你自己掌管域名、文件和有效期。
+**把 AI 做好的演示文稿、报告和交互网页，变成一个可以直接发给同事的链接。**
 
-OpenHTML 是面向开发者和 AI Coding Agent 的开源、自托管 Cloudflare Drop / Vercel Drop 替代方案。服务运行在一个 Cloudflare Worker 上。配对一次后，发布只需 `curl`，整个目录可直接用 `tar` 管道上传。
+OpenHTML 是开源、自托管的静态网页分享工具。团队管理员搭建一次，办公人员可以让已配对的 AI 助手代发，也可以自己在管理台拖入文件。收件人点开链接就能看，无需安装软件、解压文件或注册账号。
+
+给已配对的 AI 助手发这样一句话就可以开始分享。
+
+> 把刚做好的活动介绍页和配图一起发出去，保留 7 天。检查图片和翻页按钮能不能用，把链接发给我。
+
+**当前版本只适合公开内容。** 拿到链接的人都能访问。管理台登录和设备配对只限制谁能发布。尚无访客密码、病毒扫描或历史版本恢复。指定已有网址可能直接覆盖原内容。请勿上传内部报告、个人信息、密钥或整个项目源码。
+
+## 现在怎么分享
+
+1. **准备文件。** 单个 HTML 可以直接上传。页面引用了本地图片、字体或脚本时，把它们和入口文件 `index.html` 一起放进专用文件夹。
+2. **发布。** 让已配对的助手发布，或登录管理台拖入文件、文件夹或压缩包。第一次分享建议留空子域名，由系统生成新地址。默认有效期为 7 天，管理员可以调整。
+3. **检查并转发。** 打开链接，确认图片、图表和交互正常，再复制链接发给收件人。需要提前停止分享时，可在管理台销毁站点。已下载或缓存的副本无法撤回。
+
+[产品与任务计划](docs/ROADMAP.md) 区分现有能力、已确定的需求和待验证方案。下文命令只描述当前实现。
+
+### 给管理员和 Agent
+
+服务运行在一个 Cloudflare Worker 上。配对后，单个页面用 `curl` 就能发布，整个目录可以通过 `tar` 管道上传。
 
 ```sh
 tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
@@ -43,7 +61,7 @@ npx skills add ./skills/openhtml -g
 若仓库已在 GitHub 发布，可用 `npx skills add <owner>/openhtml -g`，将 `<owner>` 换成实际用户名或组织名。
 [内置 Skill](skills/openhtml/SKILL.md) 可安装到 `~/.agents/skills/openhtml`。安装后可以用自然语言发布站点。
 
-> 把这个 Vite 项目构建好，用 OpenHTML 发布 dist，子域名叫 sprint-review，保留 24 小时。确认能访问后把链接给我。
+> 把这份可公开的 HTML 演示文稿用 OpenHTML 分享 24 小时，生成新网址，确认能打开后把链接给我。
 
 Agent 只检查配置文件是否存在，将路径直接交给 curl。请勿把凭证复制进对话。实例还在 `/llms.txt` 提供命令说明。
 
@@ -56,7 +74,7 @@ curl -K "$HOME/.config/openhtml/curlrc" -T demo.html
 # 构建目录，以当前目录的内容作为网站根目录
 tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
 
-# 指定名字和有效期，更新同名站点会替换上一版
+# 仅在明确要更新 my-app 时使用。当前服务不会额外询问，旧版会被清理
 tar -czf - -C ./build . | curl -K "$HOME/.config/openhtml/curlrc" -H "X-Slug: my-app" -H "X-TTL: 24h" -T -
 
 # 上传已有 ZIP，返回含 url、文件数量、大小、来源、锁定状态和到期时间的 JSON

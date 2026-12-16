@@ -2,9 +2,27 @@
 
 ## 1. Project positioning
 
-OpenHTML is a self-hosted Cloudflare Drop / Vercel Drop alternative for temporary static sites from people and coding agents.
+OpenHTML helps non-developers share AI-created HTML slides, reports, dashboards and lessons through a link.
+An operator provisions the self-hosted service once. Creators typically ask an agent to publish or use the dashboard directly.
+Recipients should be able to open the link in a browser without an account or development tools.
 One Cloudflare Worker serves a Hono gateway and RPC API, a React 19 + TanStack Router/Query SPA, R2 objects and D1 metadata.
 Publishing an HTML page, static build, ZIP, TAR or gzip TAR requires only curl and optionally tar.
+
+### Product decisions for future work
+
+Read [the task plan](docs/ROADMAP.md) for dependencies, acceptance criteria and unresolved choices.
+[README.md](README.md) and the running service define available behavior. Never advertise planned flags or protection as shipped.
+
+- Give every user operation a dashboard path and a documented curl path with equivalent authorization, results and errors.
+  Share server-side rules. Keep device privileges scoped. Update the publishing skill and served `/llms.txt` with each contract change.
+- A requested name alone never authorizes replacement. The current gateway can overwrite an unlocked site without a second flag.
+  Until the new contract ships, prefer a generated URL and establish update intent before targeting an existing name.
+- Target explicit overwrite confirmation, configurable retention (default three versions) and global cache defaults with site overrides.
+- Today previews are public. Never publish confidential material under the assumption that admin login protects readers.
+  Future visitor authentication must cover all resources before storage reads, fallback and cache validation.
+- Treat uploads as untrusted static content. Never run uploaded code on the server. Bound actual input, extracted bytes,
+  file count and individual file size. Distinguish validation from malware scanning. Keep unpublished versions private.
+- Use plain language for creators. Keep advanced settings out of the basic share flow and check real presentations on mobile.
 
 ## 2. Intent routing
 
@@ -16,7 +34,7 @@ Publishing an HTML page, static build, ZIP, TAR or gzip TAR requires only curl a
    Check pairing only with `test -f "$HOME/.config/openhtml/curlrc"`.
    Use the build output, keep source trees and secrets out of public previews.
 3. Modify, debug or extend this checkout.
-   Follow the boundaries and invariants below. Run the complete local verification suite.
+   Read the relevant task in [docs/ROADMAP.md](docs/ROADMAP.md). Follow the boundaries and invariants below. Run the complete local verification suite for code changes.
    A source change or a local test does not authorize a production deployment.
 
 ## 3. Repository map and extension boundaries
