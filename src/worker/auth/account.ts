@@ -1,5 +1,5 @@
 import type { AppContext } from "../env";
-import { equal, passwordHash, sha256 } from "./crypto";
+import { passwordHash, sha256, verifyPassword } from "./crypto";
 import { startSession } from "./middleware";
 import { bootstrap } from "../db/schema";
 import { initializeDomain } from "../db/settings";
@@ -68,7 +68,7 @@ export async function signIn(c: AppContext, input: Credentials, mode: "setup" | 
     const digest = row.password_hash;
     if (
       !digest ||
-      !(await equal(await passwordHash(input.password, digest.split(".")[0]), digest)) ||
+      !(await verifyPassword(input.password, digest)) ||
       input.username !== row.username
     )
       return c.json({ error: "账号或密码不正确" }, 401);
@@ -83,7 +83,7 @@ export async function changePassword(c: AppContext, current: string, password: s
   const row = await account(c);
   if (
     !row?.password_hash ||
-    !(await equal(await passwordHash(current, row.password_hash.split(".")[0]), row.password_hash))
+    !(await verifyPassword(current, row.password_hash))
   )
     return c.json({ error: "当前密码不正确" }, 400);
   const db = c.env.DB;

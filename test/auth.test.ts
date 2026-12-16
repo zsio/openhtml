@@ -1,6 +1,7 @@
+import { pbkdf2Sync } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { admin, bearer, fixture, origin } from "./fixture";
-import { sha256 } from "../src/worker/auth/crypto";
+import { passwordHash, sha256, verifyPassword } from "../src/worker/auth/crypto";
 import { loadSettings } from "../src/worker/db/settings";
 
 const { request, db, device } = fixture();
@@ -12,6 +13,15 @@ const login = (token = admin, host = origin) =>
   });
 
 describe("admin authentication", () => {
+  test("new admin hashes fit Workers limits and legacy local accounts still verify", async () => {
+    const hash = await passwordHash(admin);
+    const [rounds, salt, digest] = hash.split(".");
+    expect(rounds).toBe("100000");
+    expect(digest).toBe(pbkdf2Sync(admin, salt!, 100000, 32, "sha256").toString("hex"));
+    const legacy = salt + "." + pbkdf2Sync(admin, salt!, 600000, 32, "sha256").toString("hex");
+    expect(await verifyPassword(admin, legacy)).toBe(true);
+    expect(await verifyPassword("wrong", hash)).toBe(false);
+  });
   test("401 explains curl -K, no credential inspection, and pairing", async () => {
     const res = await request("/_deploy", { method: "PUT", body: "demo" });
     expect(res.status).toBe(401);
