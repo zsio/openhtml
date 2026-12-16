@@ -104,14 +104,15 @@ node scripts/check-routes.mjs "$ACCOUNT_ID" "$ZONE_ID"
 
 ## Step 4 · 建立存储、初始化 D1、配置并预检部署
 
-只对缺少的专用资源执行创建。记录 D1 返回的 UUID。
+只对缺少的专用资源执行创建。记录 D1 返回的 UUID。保留 `--sql=` 中的等号，
+否则 cf 1.1.0 会将第二份迁移开头的 SQL 注释当成命令选项。
 
 ```sh
 pnpm exec cf r2 buckets create --name openhtml-sites
 pnpm exec cf d1 create --name openhtml-db
 DB_ID='替换为 D1 UUID'
-pnpm exec cf d1 query "$DB_ID" --sql "$(cat migrations/0001_init.sql)"
-pnpm exec cf d1 query "$DB_ID" --sql "$(cat migrations/0002_versions.sql)"
+pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0001_init.sql)"
+pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0002_versions.sql)"
 ```
 
 旧实例先按 [迁移与回退指南](docs/UPGRADE.md) 核对备份和停写窗口，升级现有 0001 库只执行 0002。保留管理域名及临时访问域名路由。
@@ -189,6 +190,10 @@ curl -fsS "https://$HOST/llms.txt"
 ```
 
 等待 DNS、代理与证书就绪。确认返回正确实例的说明，检查 `https://$HOST/login`。不要跳过 TLS 验证。
+若刚创建记录后本机仍无法连接，分别查询 A 和 AAAA，对照系统解析缓存、递归 DNS 与代理记录。
+本机可能还缓存着建站前的空结果。可用 `curl -qfsS --resolve "$HOST:443:$IP" "https://$HOST/llms.txt"`
+临时验证 HTTPS，其中 IP 取自该主机最新的公共 A 记录。不要把地址写入设备配置或 hosts。
+缓存到期后去掉 `--resolve` 再验收，单独报告尚未恢复的本机解析。
 
 ## Step 6 · 首台电脑、全局 Skill 与全链路验收
 
