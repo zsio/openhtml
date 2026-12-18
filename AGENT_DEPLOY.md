@@ -12,6 +12,12 @@ Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目�
 
 ## Step 1 · 检查工具链与身份
 
+第一次接触项目时，先按 [Skill 的全局安装说明](skills/openhtml/SKILL.md#global-installation) 引导安装，已完成或已婉拒就跳过。只想连接已有平台时直接走 [设备认证](skills/openhtml/SKILL.md#1-verify-or-connect-the-device)，不执行部署。
+
+**给新手一次一个动作。** Agent 自己运行命令，遇到需要本人处理的步骤，给可点击的链接、按钮名称和完成标志。回来后重新检查该步，别让用户复制终端输出或提供密钥。先说明域名需要付费，云服务可能按用量收费。注册、验证、付费和订阅由用户本人在 Cloudflare 页面操作，Agent 不代点。
+
+缺少工具时先检查 Git、Node、npm、pnpm 和 curl。在用户同意的范围内补齐，或引导从 [Node 官网](https://nodejs.org/en/download) 安装兼容的 LTS。缺 pnpm 可用 `npm install -g pnpm@10.30.3`，无需另装全局 cf。Windows 请在同一 WSL 环境完成安装、部署和后续配对。
+
 ```sh
 node --version
 pnpm --version
@@ -21,7 +27,8 @@ pnpm exec cf auth whoami
 ```
 
 - 使用 `.node-version` 指定的 Node LTS 和 `package.json` 中的 pnpm 版本，禁止用 Bun 运行 cf。
-- 全局没有 `cf` 时可引导用户执行 `pnpm add --global cf`。仓库内以 `pnpm exec cf` 为准。
+- 若确认没有账号，请用户打开 [Cloudflare 注册页](https://dash.cloudflare.com/sign-up)，本人填写邮箱和密码、创建账号，在邮件里完成验证。看不到验证邮件时检查垃圾邮件或重新发送。[官方注册说明](https://developers.cloudflare.com/fundamentals/account/create-account/)
+- 浏览器已登录也要核对 CLI 身份。未登录不等于没有账号。遇到网络或权限错误时先诊断，避免引导重复注册。
 - 优先复用部署 Agent 已有的 cf 登录。未登录时运行 [`pnpm exec cf auth login --no-browser`](https://developers.cloudflare.com/api/tooling/auth/login/)，
   将授权链接交给管理员在自己的设备上批准，限时等待，再运行 `pnpm exec cf auth whoami` 核对身份。
   已登录但权限不足时，用 `pnpm exec cf auth scopes` 诊断，说明缺少的权限，引导管理员为 cf 补授权，不覆盖已有登录。
@@ -55,9 +62,17 @@ pnpm exec cf auth whoami
 pnpm exec cf zones list --status active --per-page 50 --page 1
 ```
 
-读完所有分页，列出所属账号和域名，让用户选一个专用 Zone。确认管理台子域名（默认 `drop`）和预览前缀（默认 `p-`，可留空）。
+读完所有分页，列出所属账号和域名，让用户选一个专用域名（Zone）。解释“专用”是这个域名下没有官网、邮箱等要保留的业务。已有可用域名就跳过购买。
+
+**没有合适的域名时**，用 `pnpm exec cf zones list --per-page 50 --page 1` 逐页检查所有状态，先确认账号、权限和待激活的域名，不能把查询失败或尚在生效当成需要购买。已有其他注册商的域名可按 [接入指南](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/) 单独规划，未经确认不要迁移 DNS。决定新购时这样带用户操作。
+
+1. 根据用户想要的名字给两三个简短的英文候选，说明可用性和价格以结账页为准。请用户在目标账号打开 [注册域名](https://dash.cloudflare.com/?to=/:account/registrar/register)，输入候选并点 Search，选择可用域名。搜不到就换名字或后缀。
+2. 请用户核对完整拼写、注册年数、首期总价、续费价格、币种和自动续费安排。由本人填写真实联系人及付款资料，阅读条款，决定是否点击 Complete purchase。不要接收支付截图，也不要替用户同意条款。[官方购域说明](https://developers.cloudflare.com/registrar/get-started/register-domain/)
+3. 购买后提醒检查注册联系人验证邮件和自动续费设置。回到上面的 CLI 查询，确认域名确实在目标账号且已 active。尚在处理中就稍后复查，付款结果不明时先核订单，不能重复购买。用户不想购买且无可用域名时停在这里。
+
+确认管理台子域名（默认 `drop`）和预览前缀（默认 `p-`，可留空）。正式地址必须来自用户选定的域名。管理台、登录、激活和设备认证统一使用 `https://$HOST`，分享页使用 `https://$PREFIX<随机名>.$ZONE`。文档中的 example.com 仅作示例。localhost 和 .localhost 仅供本机开发，不能用作部署结果或回退地址。
 展示一个实际预览地址并提醒用户，未启用密码的预览对外公开。域名和标签使用小写 ASCII 或 Punycode。
-有多个账号时同时核对 Zone 所属账号和当前身份，将该账号的 ID 写到配置顶层 `accountId`。
+核对 Zone 所属账号和当前身份，将该账号的 ID 写到配置顶层 `accountId`，避免多账号时误操作。配置只保留在部署工作区，不提交到公开仓库。
 把查询得到的值代入下例。不要要求用户手填环境文件。
 
 ```sh
@@ -94,7 +109,7 @@ node scripts/check-routes.mjs "$ACCOUNT_ID" "$ZONE_ID"
 
 任一检查失败、分页不完整或返回 401/403，停止所有远端写入，报告失败的命令和缺少的权限。不能将失败当作空列表。
 
-1. 若 R2 未开通，请管理员完成首次启用，随后用 CLI 复查。
+1. 若确定 R2 未开通，请用户在相同账号打开 [R2 概览](https://dash.cloudflare.com/?to=/:account/r2/overview)（Storage & databases → R2 → Overview），本人查看免费额度、超额费用和结算信息并决定是否开通。[官方开通说明](https://developers.cloudflare.com/r2/get-started/) 开通后重跑本步所有预检。单纯 403 先查权限，不要重复开通。
 2. 检查所有分页（R2 使用 `--cursor`），只复用已确认属于此实例的资源。重名时选择新名称并同步后文配置。
 3. 核对上述路由和 Custom Domains，并确认有效证书覆盖管理域名与通配预览域名。`*.example.com/*` 可能接管已有橙云子域名，
    即使 DNS 泛解析记录原本不存在。`p-` 仅在 Worker 内过滤，无法保护这些业务。
@@ -103,6 +118,8 @@ node scripts/check-routes.mjs "$ACCOUNT_ID" "$ZONE_ID"
 4. 重部署时先保存原配置和当前版本信息，保留已生效的密钥、数据库、桶、站点与用户设置。
 
 ## Step 4 · 建立存储、初始化 D1、配置并预检部署
+
+用一句话列出目标账号、域名、管理台和预览示例，以及准备新建或复用的资源、管理和预览路由和可能的费用。确保实际改动在用户确认的范围内，预检全部通过才继续。
 
 只对缺少的专用资源执行创建。记录 D1 返回的 UUID。保留 `--sql=` 中的等号，
 否则 cf 1.1.0 会将第二份迁移开头的 SQL 注释当成命令选项。
@@ -156,6 +173,8 @@ pnpm exec cf deploy --prebuilt --dry-run
 
 ## Step 5 · 发布 Worker、配置代理 DNS 并初始化账号
 
+**新实例上线前确保所有者现在就能建号。** 第一个成功提交的人会成为唯一管理员。提前给出登录网址，如所有者不在场，暂停在开放公网之前。域名可访问后立即引导建号，不要先做耗时验收。
+
 ```sh
 pnpm exec cf deploy --prebuilt
 ```
@@ -166,7 +185,7 @@ pnpm exec cf deploy --prebuilt
 ```sh
 pnpm exec cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"$HOST\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
 pnpm exec cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"*.$ZONE\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
-curl -fsS "https://$HOST/llms.txt"
+curl -qfsS "https://$HOST/llms.txt"
 ```
 
 等待 DNS、代理与证书就绪。确认返回正确实例的说明，检查 `https://$HOST/login`。不要跳过 TLS 验证。
@@ -178,33 +197,26 @@ curl -fsS "https://$HOST/llms.txt"
 确认管理台 HTTPS 正常后，用 `curl -qfsS "https://$HOST/api/auth/state"` 查询初始化状态。
 `ready` 表示已有账号，不执行初始化。`setup` 表示尚未建号。请用户打开 `https://$HOST/login`，
 自行填写用户名和至少 12 个字符的密码，点击「创建并登录」。不要向用户索取密码。
-状态变为 `ready` 后再配对新设备。
+请用户确认已亲自登录，并重新查询到 `ready` 后再配对。若全新实例在用户建号前意外变成 `ready`，立即暂停并核查归属，不向其发送文件或尝试重置账号。
 
 ## Step 6 · 首台电脑、全局 Skill 与全链路验收
 
-只允许使用以下方式检查配对状态。
+全局 Skill 安装、Cloudflare 授权、管理台登录和设备配对各自独立。按 [设备认证说明](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 执行。在本次部署的仓库根目录运行：
 
 ```sh
-test -f "$HOME/.config/openhtml/curlrc"
+node skills/openhtml/scripts/device.mjs connect "https://$HOST"
 ```
 
-- 文件不存在时运行 `curl -qfsS "https://$HOST/auth/setup" | OPENHTML_NO_BROWSER=1 OPENHTML_DEVICE_NAME="Codex" sh`。
-  仅向用户展示 `https://$HOST/activate` 和临时配对码。用户登录、输入码、检查名称并批准后，脚本自动领取独立 API Key。
-  不传 `OPENHTML_NO_BROWSER` 时，支持的桌面环境会打开已填码的确认页。拒绝或超时不生成凭证。
-- 文件已存在时，绝不打开、解析、打印或覆盖它。先请用户确认它对应本实例，再用它验收。
-  若它指向其他实例，可在独立 HOME 下运行 `curl -fsSL "https://$HOST/auth/setup" | sh` 并由用户批准，
-  同一 HOME 下执行测试。切勿把新站点传到未确认的实例。
-- 询问是否安装全局 Skill。用户同意后，运行 `npx --yes skills add zsio/openhtml --skill openhtml -g -a codex -y`，
-  将 `codex` 换成用户实际使用的 Agent。确认 `~/.agents/skills/openhtml/SKILL.md` 存在。已安装的自定义版本先核对再更新。
+已配对时自动验证并复用。未配对时保持进程运行，立即把激活链接、临时码和设备名交给管理员，请本人在 10 分钟内登录、输入码并核对名称，点击「批准设备」。只认最终退出码 0 和目标管理台的 `PAIRED`。认证失效或指向别的实例时保留旧配置，按 Skill 使用独立 HOME，后续验收沿用该 HOME。拒绝、超时或验证失败时停止，不传页面。
 
 在已确认的配对环境中用一个真实的临时页面验收。检查返回值为所选 Zone 下的预览 HTTPS URL 后再访问，
 预览请求不携带管理凭证。
 
 ```sh
 preview=$(printf '<!doctype html><meta charset="utf-8"><title>OpenHTML</title><h1>Hello World</h1>' |
-  curl -K "$HOME/.config/openhtml/curlrc" -H "X-TTL: 1h" -T -) || exit 1
+  curl -q -K "$HOME/.config/openhtml/curlrc" -H "X-TTL: 1h" -T -) || exit 1
 case "$preview" in
-  "https://$PREFIX"??????".$ZONE") curl -fsS "$preview/" | grep -F 'Hello World' || exit 1 ;;
+  "https://$PREFIX"??????".$ZONE") curl -qfsS "$preview/" | grep -F 'Hello World' || exit 1 ;;
   *) printf '未获得预期的预览地址\n' >&2; exit 1 ;;
 esac
 printf '管理台 https://%s\n预览 %s\n' "$HOST" "$preview"

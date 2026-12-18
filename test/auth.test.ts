@@ -28,7 +28,9 @@ describe("admin authentication", () => {
     expect(res.headers.get("content-type")).toMatch(/text\/plain/);
     const hint = await res.text();
     expect(hint).toContain('test -f "$HOME/.config/openhtml/curlrc"');
-    expect(hint).toContain('curl -K "$HOME/.config/openhtml/curlrc"');
+    expect(hint).toContain('curl -q -K "$HOME/.config/openhtml/curlrc"');
+    expect(hint).toContain('{"action":"capabilities"}');
+    expect(hint).not.toContain("-T demo.html");
     expect(hint).toContain("ask the user");
     expect(hint).toContain("https://drop.example.com/auth/setup | sh");
     expect(hint).not.toContain(admin);
@@ -138,6 +140,46 @@ describe("device authorization", () => {
     );
     expect((await push()).status).toBe(401);
   });
+  test("custom HTTPS domain is used for setup, pairing, capabilities and anonymous previews", async () => {
+    const host = "https://studio.team.test";
+    await db().prepare(
+      "UPDATE settings SET value=CASE key WHEN 'base_domain' THEN 'team.test' WHEN 'admin_subdomain' THEN 'studio' ELSE 'share-' END WHERE key IN ('base_domain','admin_subdomain','preview_prefix')",
+    ).run();
+    const script = await (await request(host + "/auth/setup")).text();
+    expect(script).toContain("base='" + host + "'");
+    const instructions = await (await request(host + "/llms.txt")).text();
+    expect(instructions).toContain("device.mjs status " + host);
+    expect(instructions).not.toContain("localhost");
+    expect((await request(origin + "/api/auth/state")).status).toBe(404);
+
+    const started = await request(host + "/api/auth/device/start", {
+      method: "POST",
+      body: new URLSearchParams({ name: "Agent" }),
+    });
+    const { code, secret } = (await started.json()) as { code: string; secret: string };
+    const session = await login(admin, host);
+    const approval = await request(host + "/api/auth/device/" + code + "/approve", {
+      method: "POST",
+      headers: { Origin: host, Cookie: session.headers.get("set-cookie")!.split(";")[0]! },
+    });
+    expect(approval.status).toBe(200);
+    const result = await request(host + "/api/auth/device/poll", {
+      method: "POST",
+      body: new URLSearchParams({ secret }),
+    });
+    const headers = bearer(await result.text());
+    const check = await request(host + "/_deploy", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "capabilities" }),
+    });
+    expect(await check.json()).toMatchObject({ contract: 1, action: "capabilities", data: { role: "device" } });
+    const preview = await request(host + "/_deploy", { method: "PUT", headers, body: "hello" });
+    const url = (await preview.text()).trim();
+    expect(url).toMatch(/^https:\/\/share-[a-z2-9]{6}\.team\.test$/);
+    expect(await (await request(url)).text()).toBe("hello");
+  });
+
   test("approval window is ten minutes and expired codes cannot be used", async () => {
     const { secret, code } = await start();
     const window = await db()

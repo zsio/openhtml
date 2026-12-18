@@ -73,6 +73,7 @@ export function fixture(scanner?: import("../src/worker/archive/scanner").Scanne
         "UPDATE policies SET retain=3,cache='revalidate',max_files=500,max_file_mb=20,max_expanded_mb=100",
       ),
       env.DB.prepare("UPDATE settings SET value='example.com' WHERE key='base_domain'"),
+      env.DB.prepare("UPDATE settings SET value='drop' WHERE key='admin_subdomain'"),
       env.DB.prepare("UPDATE settings SET value='p-' WHERE key='preview_prefix'"),
       env.DB.prepare("UPDATE settings SET value='7d' WHERE key='default_ttl'"),
     ]);

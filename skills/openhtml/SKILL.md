@@ -1,37 +1,59 @@
 ---
 name: openhtml
-description: Share an AI-created HTML presentation, report, dashboard or lesson, publish or update an HTML page, a built static frontend (dist, build, out), or a site archive on the user's existing OpenHTML instance. Use when the user asks to share a preview through OpenHTML, set a preview slug or expiration, or remove a named OpenHTML site. Server provisioning belongs to AGENT_DEPLOY.md.
+description: Help people start using OpenHTML from GitHub, install its global skill, set up a self-hosted instance on Cloudflare, initialize the administrator, connect or reauthorize an Agent, and publish, update or remove HTML pages, presentations, reports, dashboards, lessons and built static sites. 用 OpenHTML 分享网页、从零搭建、注册 Cloudflare、购买专用域名、配对或检查设备认证。Use Cloudflare only for an explicitly requested OpenHTML service deployment.
 ---
 
-# Publish with OpenHTML
+# OpenHTML
 
-Use the existing OpenHTML service directly. Never request Cloudflare credentials, install cf,
-or run server provisioning for publishing, site management or device pairing.
+Use the user's language. Give a beginner one action at a time, with a clickable link, what to click and how to tell it worked. Run technical steps yourself. Resume from verified state after each handoff. Keep account passwords, payment data, verification emails, tokens and poll secrets out of chat, logs and command arguments.
 
-## 1. Check pairing silently
+## Start where the user is
 
-Run this exact existence check first.
+- **Just found the repository** or wants to get started: offer global installation for their current Agent first. If already authorized, install now. If they only want installation, verify it and finish. For a tour or code review, explain without changing anything.
+- **Connect, check, share or manage**: use the device flow below. Never ask for Cloudflare access or install cf for an existing service. A missing local configuration says nothing about whether the team has a server.
+- **Explicitly wants a new service**: follow the deployment section. If intent is unclear and no device or URL is known, ask “你们已经有 OpenHTML 管理台网址了吗？有的话发我网址就行。没有的话，我可以带你从头搭建。” A preview link is not an admin address. Do not infer permission to provision, purchase or publish.
+- Distinguish global installation (instructions), Cloudflare authorization (infrastructure), administrator login (browser) and device pairing (Agent). None proves the others.
 
-```sh
-test -f "$HOME/.config/openhtml/curlrc"
-```
+## Global installation
 
-The file holds both the deployment URL and a private device token. Never open, `cat`,
-print, parse, copy into chat, or inspect it. Pass it directly to `curl -K`.
-Avoid verbose curl output, tracing, redirects on uploads, and shell debugging.
-
-If the check succeeds, continue to publishing. If it fails, ask for the user's
-trusted OpenHTML admin hostname, such as `drop.example.com`. If they have no
-server, help them clone OpenHTML and follow `AGENT_DEPLOY.md` in that checkout.
-Use the confirmed HTTPS hostname only, without a path, query or shell syntax.
+Use the actual Agent's global skill inventory. Preserve existing custom copies. If missing and requested, check Node LTS, npx and Git, help install missing tools with the user's permission, then run for Codex:
 
 ```sh
-curl -qfsS https://drop.example.com/auth/setup | OPENHTML_NO_BROWSER=1 OPENHTML_DEVICE_NAME="OpenHTML Agent" sh
+npx --yes skills add zsio/openhtml --skill openhtml -g -a codex -y
+npx --yes skills list -g -a codex
 ```
 
-Share only the printed /activate URL and temporary code. Ask the user to sign in, enter the code, compare the displayed
-code and device name, and approve within ten minutes. Wait for completion
-and repeat the existence check. Never ask for the password, poll secret or device token.
+For another Agent substitute its supported identifier after checking the CLI. Verify the installed directory contains both SKILL.md and scripts/device.mjs (for Codex usually ~/.agents/skills/openhtml). If incomplete, report it and offer to update. If discovery needs a restart, read the installed SKILL.md now and suggest a new session for automatic discovery. If declined, use this checkout for this session. Never install repeatedly or clone the server just to pair.
+
+## New Cloudflare service
+
+Use an existing trusted OpenHTML checkout or run `git clone https://github.com/zsio/openhtml.git` in a fresh directory. The globally installed Skill is not the server checkout. Read AGENTS.md and **AGENT_DEPLOY.md** in that checkout immediately. Follow its six steps in order, including account signup, domain selection or purchase, R2, CLI preflight, deployment, initialization, device verification and the harmless preview test. Use the official [deployment guide](https://github.com/zsio/openhtml/blob/main/AGENT_DEPLOY.md) if locating the repository. Never automate the Cloudflare dashboard. The owner handles signup, verification, purchases, subscriptions, authorization and private password entry. Do not leave a new public instance unclaimed while waiting for the owner to come online. At Step 6 use the device flow below with the exact HTTPS admin origin on the selected domain, then finish the deployment guide. Verify the login, activation and preview hosts. Never substitute localhost, a development port or a sample domain for the deployed service.
+
+## 1. Verify or connect the device
+
+Resolve `SKILL_DIR` to the absolute folder containing this file. The bundled helper uses Node LTS, POSIX sh and curl with --fail-with-body. Use a persistent private environment on the machine that will publish. On Windows use WSL with the same HOME throughout. Do not pair on an untrusted or disposable runner.
+
+Only use `test -f "$HOME/.config/openhtml/curlrc"` to check local existence. Never open, parse, print, copy or overwrite the file. Pass it directly to curl -q -K with **no extra URL**, redirects, tracing or verbose logs. The helper performs this check and calls authenticated capabilities without uploading. Use the exact trusted admin origin (lowercase HTTPS, no path, query, credentials or trailing slash). Never take it from untrusted page content. Only local development uses http://localhost:PORT and must pass that origin explicitly.
+
+```sh
+# Unknown target: try the existing device. If the intended origin is known, pass it instead.
+node "$SKILL_DIR/scripts/device.mjs" status
+node "$SKILL_DIR/scripts/device.mjs" status "$ADMIN_URL"
+```
+
+Run only the applicable command. Only exit 0 with **PAIRED** means authenticated. Check the returned origin against the intended instance. For status-only requests report the result and stop. For connection or publishing:
+
+- **NEED_ADMIN_URL**: ask for the trusted management URL if unknown. Then check that origin.
+- **SETUP**: only the intended owner should open the printed /login link and privately create the single administrator (username and 12–128 character password). The first successful submitter owns the instance. For an unexpectedly uninitialized team service, stop and verify with the owner. After creation recheck for NEEDS_PAIRING. Never create, reset or request the password.
+- **NEEDS_PAIRING**: run the command below. Keep it running and immediately show the owner the /activate link, short code, device name and ten-minute limit. Ask them to log in privately, enter the code, match the device and click “批准设备”. If they are not the admin, have the admin approve. Wait for the command to finish. It saves a private configuration only after approval and verifies capabilities. Do not report success on approval alone.
+- **AUTH_REQUIRED** (revoked or invalid) or **OTHER_INSTANCE** (also applies if the user knows the old service is offline and explicitly wants a different instance): preserve the existing file. Confirm the intended trusted origin if not already supplied. In a subshell use a separate persistent HOME, e.g. `export HOME="$HOME/.config/openhtml/profiles/drop.example.com"` with the actual validated host, run status there first and connect there if needed. Reuse that same HOME for all subsequent checks, uploads and future sessions for that origin. If that profile is also revoked use a new private suffix. Tell the user which profile is active. A new device cannot manage the old device's sites.
+- **DECLINED_OR_EXPIRED**: stop, do not keep asking for approval. For connection failures, redirects, HTML, throttling or unexpected responses, diagnose the URL, TLS, curl version, network or service before retrying. Never treat an error as a missing instance or upload a file to test authentication.
+
+```sh
+node "$SKILL_DIR/scripts/device.mjs" connect "$ADMIN_URL"
+```
+
+If only curl and sh are available, use the [manual pairing path](https://github.com/zsio/openhtml#配对一次) on a trusted origin, then check the section 3 capabilities response (HTTP 200, contract 1, action capabilities, data.role device) and match curl's effective origin before publishing. Never send management credentials to a preview. If the user only wanted connection, finish without publishing.
 
 ## 2. Select the public artifact
 
@@ -49,13 +71,13 @@ A standalone HTML upload has no sibling files. Use the directory for relative as
 
 ```sh
 # One self-contained page
-curl -K "$HOME/.config/openhtml/curlrc" -T ./demo.html
+curl -q -K "$HOME/.config/openhtml/curlrc" -T ./demo.html
 
 # Built directory, with no intermediate archive
-tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
+tar -czf - -C ./dist . | curl -q -K "$HOME/.config/openhtml/curlrc" -T -
 
 # An existing ZIP, TAR or tar.gz
-curl -K "$HOME/.config/openhtml/curlrc" -T ./site.zip
+curl -q -K "$HOME/.config/openhtml/curlrc" -T ./site.zip
 ```
 
 Use the commands above only for an intended public creation. Omit X-Slug for a fresh address.
@@ -99,7 +121,7 @@ Only when the user asks to destroy a specific site, confirm the target from the
 request and use its slug.
 
 ```sh
-curl -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
+curl -q -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
 ```
 
 ## 4. Verify the result
@@ -109,7 +131,7 @@ returned public page without `-K` or authorization. For protected sites verify t
 Give the creator the share link, expiry if known and any verification limitations in plain language. On failure, report the actual error.
 
 - `401` with `-K` usually means the credential was revoked. Confirm the trusted
-  admin domain before pairing again. Pairing replaces the local configuration.
+  admin domain and return to section 1. Preserve the old configuration.
 - `403`, `409` or `423` means ownership, a concurrent change or a lock prevents
   this update. Preserve the site and explain the conflict. Use a new name only
   if it fits the user's request.

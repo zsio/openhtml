@@ -25,16 +25,21 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 
 ## 2. Intent routing
 
+When someone discovers this repository and wants to get started, read [the Skill](skills/openhtml/SKILL.md).
+Offer a global install for their Agent first, verify the installed files and avoid replacing custom copies.
+If they only want installation, stop there. Otherwise check for an existing service before suggesting a new one.
+Guide the owner one action at a time. Never collect passwords or payment information.
+
 1. Deploy the **OpenHTML service** into the user's Cloudflare account or domain.
    Read [AGENT_DEPLOY.md](./AGENT_DEPLOY.md) immediately and follow its six steps in order.
    Reuse the deployment agent's cf authentication. Never store Cloudflare credentials in OpenHTML.
    Use the CLI only. Follow Step 3 for missing cf commands.
    Never fall back to dashboard automation. Stop on incomplete checks or missing permissions.
    Check zone ownership, DNS, certificates, Worker routes and custom domains before any remote writes.
-2. Publish a **static page or build** to an existing OpenHTML service.
+2. Connect an Agent or publish a **static page or build** to an existing OpenHTML service.
    Never require cf, Cloudflare access or the server bootstrap script for ordinary use.
    Follow [skills/openhtml/SKILL.md](./skills/openhtml/SKILL.md) and pass the private config to curl.
-   Check pairing only with `test -f "$HOME/.config/openhtml/curlrc"`.
+   Check local presence only with `test -f "$HOME/.config/openhtml/curlrc"`. Verify authentication and the intended origin with the Skill’s capabilities probe before uploading.
    Use the build output, keep source trees and secrets out of public previews.
 3. Modify, debug or extend this checkout.
    Read the relevant task in [docs/ROADMAP.md](docs/ROADMAP.md). Follow the boundaries and invariants below. Run the complete local verification suite for code changes.
@@ -94,7 +99,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 - `migrations/0003_accounts.sql` and `src/worker/auth/account.ts` own single-admin setup, login and password rotation.
   Browser sessions and device API keys are distinct. Never authorize a device directly through D1 or accept administrator passwords as API keys.
   The official Skill source is `zsio/openhtml --skill openhtml`.
-- `skills/openhtml/SKILL.md` is the globally installable publishing skill.
+- `skills/openhtml/SKILL.md` is the globally installable onboarding and publishing skill. Its `scripts/device.mjs` checks the instance and pairs devices. `test/skill.test.ts` exercises it with curl.
 - `test/fixture.ts` provides isolated D1 and request fixtures. `test/auth.test.ts` covers sessions and pairing.
 - `test/deploy.test.ts` covers routing, ownership, expiration, concurrency and preview semantics.
 - `test/tar-stream.test.ts` covers fragmented archives, paths and limits.

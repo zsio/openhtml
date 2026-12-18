@@ -90,9 +90,11 @@ export const authenticate = (adminOnly = false) =>
       return c.text(
         `401 Unauthorized — OpenHTML
 Check pairing with: test -f "$HOME/.config/openhtml/curlrc"
-Never read or print that file. If present, retry with curl -K "$HOME/.config/openhtml/curlrc" -T demo.html
+Never read, print or overwrite that file. If present, verify device authentication and the intended origin before uploading:
+curl -q -K "$HOME/.config/openhtml/curlrc" -H 'Content-Type: application/json' --data '{"action":"capabilities"}'
+Keep revoked or unrelated configurations intact and use a separate HOME for a new device.
 If missing or revoked, ask the user for their OpenHTML admin domain and pair on that trusted host. Share only the /activate address and temporary code:
-curl -fsSL ${c.var.url.origin}/auth/setup | sh
+curl -qfsS ${c.var.url.origin}/auth/setup | sh
 `,
         401,
       );

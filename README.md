@@ -4,9 +4,19 @@
 
 OpenHTML 是开源、自托管的静态网页分享工具。团队管理员搭建一次，办公人员可以让已配对的 AI 助手代发，也可以自己在管理台拖入文件。收件人点开链接就能看，无需安装软件、解压文件或注册账号。
 
-给已配对的 AI 助手发这样一句话就可以开始分享。
+## 第一次用？把这句话发给 AI 助手
 
-> 把刚做好的活动介绍页和配图一起发出去，保留 7 天。检查图片和翻页按钮能不能用，把链接发给我。
+用能在你电脑上运行命令的助手（例如 Codex），不需要自己下载代码或敲命令。
+
+> 请读 https://github.com/zsio/openhtml ，帮我全局安装官方 openhtml Skill（已安装就检查版本），检查这台电脑能否连接 OpenHTML。有管理台就直接连接，不确定就先问我。确实没有就带我从注册 Cloudflare、选购域名开始，一步步搭好，直到我建好管理员账号、批准设备，你验证成功。需要我操作时一次只告诉我下一步。
+
+给助手的[安装与连接步骤](skills/openhtml/SKILL.md)包含全局安装命令和设备检查方法。
+
+**已经有管理台？** 把下面的网址换成自己的管理台地址。只需管理员批准设备，不需要 Cloudflare 账号。
+
+> 请从 https://github.com/zsio/openhtml 全局安装 openhtml Skill，已有就复用。连接我的管理台 https://drop.example.com ，先检查认证，没连上就发我配对码。只连接，不发布网页。
+
+**已经连上？** 直接说“用 OpenHTML 把活动介绍页和配图一起公开分享 7 天。检查图片和翻页按钮，把链接发给我。”
 
 **先选访问权限。** 默认获得链接即可查看。需要密码时可自己设置或让平台随机生成，发布成功后复制分享信息。旧实例可能还不支持密码，请先检查能力。默认未接入病毒扫描，只上传可信成品，避免源码、个人信息和密钥。
 
@@ -23,29 +33,32 @@ OpenHTML 是开源、自托管的静态网页分享工具。团队管理员搭�
 服务运行在一个 Cloudflare Worker 上。配对后，单个页面用 `curl` 就能发布，整个目录可以通过 `tar` 管道上传。
 
 ```sh
-tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
+tar -czf - -C ./dist . | curl -q -K "$HOME/.config/openhtml/curlrc" -T -
 # https://p-k9x2m8.example.com
 ```
 
+下图是本机开发示例。正式部署后，管理台和分享链接都会使用你选定的域名。
+
 ![OpenHTML 管理台，包含拖放上传、自定义子域名、有效期和站点列表](docs/dashboard.png)
 
-## 从哪里开始
+## 从零搭建时，我要做什么？
 
-- **还没有服务端**　克隆本仓库，在仓库根目录打开你的 Coding Agent，把下面这句话发给它。
+| 轮到你时 | 助手负责 |
+| --- | --- |
+| 在 [Cloudflare 注册](https://dash.cloudflare.com/sign-up) 并验证邮箱，已有账号直接登录，在授权页确认授权 | 准备工具，检查登录和权限，给你授权链接 |
+| 选已有的专用域名，或在 [Cloudflare 购买域名](https://developers.cloudflare.com/registrar/get-started/register-domain/)，核对首年和续费价格、自动续费，再自行付款 | 查找可用域名，检查是否会影响原有网站，遇到冲突就暂停 |
+| 如未开通 [R2 文件存储](https://developers.cloudflare.com/r2/get-started/)，查看用量计费说明后决定是否开通 | 核对证书和域名配置，创建存储、数据库，部署管理台 |
+| 打开助手给的管理台链接，自己创建管理员账号，核对并批准设备 | 确认账号和设备可用，用不含个人信息的临时测试页验证分享链接 |
 
-  > 请阅读 AGENT_DEPLOY.md，帮我把 OpenHTML 部署到我的 Cloudflare 账号。先列出我能选择的域名，核对 DNS 和 Worker 路由冲突，再完成部署、首台电脑配对和 Hello World 验收。
+**部署后访问自己的域名。** 假如你选了 `example.com`，默认管理台是 `https://drop.example.com`，配对时打开 `https://drop.example.com/activate`，分享页类似 `https://p-k9x2m8.example.com`。本地开发用的 `localhost` 无法发给同事访问。
 
-  需要一个已接入 Cloudflare 的专用域名和已开通的 R2。通配路由可能影响同域其他橙云服务。
-  管理员给部署 Agent 使用的 Cloudflare CLI（`cf`）授权。Agent 先检查已有登录，必要时提供授权链接，由管理员在自己的设备上批准。
-  Cloudflare 凭证由部署环境管理，不写入 OpenHTML。命令行授权与路由检查方法见 [Agent 部署指南](AGENT_DEPLOY.md#step-3--检查资源dns-和路由冲突)。
-
-- **已有服务端**　用管理员账号和密码登录 `https://drop.example.com`，拖入 HTML、文件夹或压缩包。要从终端或 Agent 发布，按下文配对。示例中的域名请换成你的管理台地址。
+请把密码、验证码和付款资料留在官方页面。域名要付费，云服务可能产生用量费用。已有平台请跳过搭建。技术步骤见 [Agent 部署指南](AGENT_DEPLOY.md)。
 
 ## 首次初始化
 
 首次打开管理台，填写用户名和至少 12 个字符的密码，点击「创建并登录」。
 每个实例只有一个管理员，创建后自动登录。其他设备此后只能登录，不能重复建号。
-首次打开管理台，直接填写用户名和密码。第一个成功提交的人会成为唯一管理员。
+上线后请立即建号，第一个成功提交的人会成为唯一管理员。
 在「系统设置」修改密码后，所有浏览器需要重新登录，设备 Key 继续有效。
 
 ## 配对一次
@@ -55,11 +68,11 @@ tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
 仅在信任该管理台及其脚本时运行。浏览器打开后，核对机器名和配对码，点击「批准设备」。配对码 10 分钟有效。
 
 ```sh
-curl -fsSL https://drop.example.com/auth/setup | sh
+curl -qfsS https://drop.example.com/auth/setup | sh
 ```
 
 脚本将地址和设备凭证存到独立的 `$HOME/.config/openhtml/curlrc`，权限为 `0600`。不会修改全局 `~/.curlrc`。
-每台电脑有独立凭证。设备丢失时，在「设备」页吊销即可。脚本不会覆盖已有配置。重新配对前，请用户自行移走已失效的旧配置。
+每台电脑有独立凭证。设备丢失时，在「设备」页吊销即可。脚本不会覆盖已有配置。助手会验证设备是否有效。旧配置失效或属于另一平台时，可以保留原文件，在独立的 HOME 中配对。
 
 远程 Agent 可以只显示激活地址和临时码，用户在自己的设备上登录 `/activate`，输入配对码后核对名称，批准或拒绝。
 
@@ -70,37 +83,38 @@ curl -qfsS https://drop.example.com/auth/setup | OPENHTML_DEVICE_NAME="办公电
 CI 或其他工具可以在管理台「设备」页创建命名 API Key，完整值仅显示一次。设备和手动创建的 Key
 权限相同，可以重命名或单独吊销。吊销不会删除站点，也不会将站点移交给同名新设备。
 
-## 给 AI Agent 安装发布 Skill
+## 给 AI Agent 全局安装 Skill
 
-从 [官方仓库 zsio/openhtml](https://github.com/zsio/openhtml) 安装。
+喜欢自己操作时，从 [官方仓库 zsio/openhtml](https://github.com/zsio/openhtml) 安装。下面以 Codex 为例，其他助手请替换 `-a` 后的名称。
 
 ```sh
-npx skills add zsio/openhtml --skill openhtml -g
+npx --yes skills add zsio/openhtml --skill openhtml -g -a codex -y
+npx --yes skills list -g -a codex
 ```
 
-[内置 Skill](skills/openhtml/SKILL.md) 可安装到 `~/.agents/skills/openhtml`。安装后可以用自然语言发布站点。
+[内置 Skill](skills/openhtml/SKILL.md) 可安装到 `~/.agents/skills/openhtml`。安装后可让助手引导搭建、连接和分享。若当前会话没有发现 Skill，请新开会话。安装本身不会授权任何设备。
 
 > 把这份可公开的 HTML 演示文稿用 OpenHTML 分享 24 小时，生成新网址，确认能打开后把链接给我。
 
-Agent 只检查配置文件是否存在，将路径直接交给 curl。请勿把凭证复制进对话。实例还在 `/llms.txt` 提供命令说明。
+Agent 只把配置路径交给 curl，通过服务端回应验证认证状态，详见[认证检查](docs/COMMANDS.md#配对设备)。请勿把凭证复制进对话。实例还在 `/llms.txt` 提供命令说明。
 
 ## curl 速查
 
 ```sh
 # 独立页面
-curl -K "$HOME/.config/openhtml/curlrc" -T demo.html
+curl -q -K "$HOME/.config/openhtml/curlrc" -T demo.html
 
 # 构建目录，以当前目录的内容作为网站根目录
-tar -czf - -C ./dist . | curl -K "$HOME/.config/openhtml/curlrc" -T -
+tar -czf - -C ./dist . | curl -q -K "$HOME/.config/openhtml/curlrc" -T -
 
 # 指定新网址和有效期。若已占用，新版服务拒绝覆盖。旧实例可能直接替换，请先核对
-tar -czf - -C ./build . | curl -K "$HOME/.config/openhtml/curlrc" -H "X-Slug: my-app" -H "X-TTL: 24h" -T -
+tar -czf - -C ./build . | curl -q -K "$HOME/.config/openhtml/curlrc" -H "X-Slug: my-app" -H "X-TTL: 24h" -T -
 
 # 上传已有 ZIP，返回含 url、文件数量、大小、来源、锁定状态和到期时间的 JSON
-curl -K "$HOME/.config/openhtml/curlrc" -H "Accept: application/json" -T site.zip
+curl -q -K "$HOME/.config/openhtml/curlrc" -H "Accept: application/json" -T site.zip
 
 # 立即销毁指定站点
-curl -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
+curl -q -K "$HOME/.config/openhtml/curlrc" -X DELETE -H "X-Slug: my-app"
 ```
 
 默认返回一行预览地址。单文件统一作为 `index.html`，有相对引用时请一起上传依赖文件。目录可带一层 `dist/` 等外壳。

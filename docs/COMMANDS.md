@@ -4,7 +4,18 @@
 
 ## 配对设备
 
-仅用 `test -f "$HOME/.config/openhtml/curlrc"` 检查配对。保持 shell 跟踪关闭，禁止输出配置文件。配置已含 URL，不能再追加第二个 URL。以下 Bash 示例需要 jq 和支持 `--fail-with-body` 的 curl。
+管理台点「连接 AI 助手」。已有平台无需 cf。只检查本机是否有配置时用 `test -f "$HOME/.config/openhtml/curlrc"`。文件存在不代表凭证有效，登录网页也不会授权设备。
+
+仓库根目录或已安装的 Skill 目录中，用 Node LTS、sh 和 curl 执行下列命令（仓库内把 `scripts/` 换成 `skills/openhtml/scripts/`）。仅想检查就只运行 status。管理台地址请替换成自己的可信地址。
+
+```sh
+node scripts/device.mjs status https://drop.example.com
+node scripts/device.mjs connect https://drop.example.com
+```
+
+`status` 可省略地址来验证默认设备。`connect` 复用有效凭证，缺少配置时先查 `GET /api/auth/state`。如为 `setup`，实例所有者先在 `/login` 私下建号，然后重新连接。如为 `ready`，管理员在 `/activate` 输入临时码并核对设备，10 分钟内批准。助手保持进程运行，最终输出 `PAIRED` 和正确管理台地址才算成功。收到 `AUTH_REQUIRED` 或 `OTHER_INSTANCE` 时按 [Skill](../skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 使用独立 HOME，不能覆盖旧配置。拒绝、断网或异常响应不能视为成功。
+
+手动验证时，保持 shell 跟踪关闭，禁止输出配置文件。配置已含 URL，不能再追加第二个 URL。以下 Bash 示例需要 jq 和支持 `--fail-with-body` 的 curl。
 
 ```sh
 openhtml_command() {
@@ -15,7 +26,7 @@ openhtml_command() {
 printf '%s' '{"action":"capabilities"}' | openhtml_command
 ```
 
-要求 HTTP 成功、`contract=1` 且 `data.actions` 包含所需命令。检查 `data.scan` 是 `disabled` 或 `required`。旧实例返回 HTML、404 或缺少能力时，停止相关操作。公开随机地址仍可直接 PUT。管理台通过同一管理域名的 `POST /_deploy` 使用相同命令。
+要求 HTTP 200、`contract=1`、`action=capabilities`、设备请求的 `data.role=device` 且 `data.actions` 包含所需命令。检查 `data.scan` 是 `disabled` 或 `required`。旧实例返回 HTML、404 或缺少能力时，停止相关操作。公开随机地址仍可直接 PUT。管理台通过同一管理域名的 `POST /_deploy` 使用相同命令。
 
 ## 发布带密码的报告
 
