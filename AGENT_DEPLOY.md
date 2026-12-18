@@ -12,7 +12,10 @@ Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目�
 
 ## Step 1 · 检查工具链与身份
 
-搭建平台无需预装 Skill。只想连接已有平台时直接走 [设备认证](skills/openhtml/SKILL.md#1-verify-or-connect-the-device)，不执行部署。
+搭建平台无需预装 Skill。收到仓库链接和搭建请求后，由 Agent 判断进度，按需提问，不要求用户提前准备域名或理解部署流程。
+
+- **已有平台**：先从上下文或 [设备认证检查](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 确认管理台。若用户想用已有平台，按第 6 步安装 Skill 并核验设备，完成后停止。无需 Cloudflare 授权，也不发布测试页，除非用户明确要求。
+- **需要新建**：本机没配对不代表没有平台。意图不明确时只问是否已经有管理台。确认新建后，复用可信的仓库副本，或在新目录执行 `git clone https://github.com/zsio/openhtml.git` 并进入仓库。继续本步，按第 2 步处理域名。
 
 **给新手一次一个动作。** Agent 自己运行命令，遇到需要本人处理的步骤，给可点击的链接、按钮名称和完成标志。回来后重新检查该步，别让用户复制终端输出或提供密钥。先说明域名需要付费，云服务可能按用量收费。注册、验证、付费和订阅由用户本人在 Cloudflare 页面操作，Agent 不代点。
 
@@ -201,9 +204,9 @@ curl -qfsS "https://$HOST/llms.txt"
 
 ## Step 6 · 首台电脑、Skill 与全链路验收
 
-平台初始化后，按 [Skill 安装说明](skills/openhtml/SKILL.md#installation) 执行。首页提示词已要求为当前 Agent 全局安装 `openhtml`。由 Agent 选择适合当前环境的参数并执行，已有全局安装时先验证复用，保留用户自定义版本。若用户另有安装范围要求或明确跳过，以用户选择为准。
+平台就绪后，按 [Skill 安装说明](skills/openhtml/SKILL.md#installation) 为当前 Agent 全局安装 `openhtml`。由 Agent 选择适合当前环境的参数并执行，已有全局安装时先验证复用，保留用户自定义版本。若用户另有安装范围要求或明确跳过，以用户选择为准。
 
-核对当前 Agent 的全局列表及安装目录中的 `SKILL.md` 和 `scripts/device.mjs`。仅有仓库源码或项目内副本不能算全局安装成功。把实际安装目录的绝对路径设为 `SKILL_DIR`，再按 [设备认证说明](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 连接。若用户跳过安装，可用本次部署仓库中的 `skills/openhtml` 目录。
+核对当前 Agent 的全局列表及安装目录中的 `SKILL.md` 和 `scripts/device.mjs`。仅有仓库源码或项目内副本不能算全局安装成功。把实际安装目录的绝对路径设为 `SKILL_DIR`，将 `HOST` 设为已核对的管理台主机名（不含协议和路径），再按 [设备认证说明](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 连接。若用户跳过安装，可用本次部署仓库中的 `skills/openhtml` 目录。
 
 ```sh
 node "$SKILL_DIR/scripts/device.mjs" connect "https://$HOST"

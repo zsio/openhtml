@@ -25,8 +25,8 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 
 ## 2. Intent routing
 
-When someone discovers this repository and wants to get started, read [the Skill](skills/openhtml/SKILL.md).
-Deployment requires no preinstalled Skill. The README prompt requests a user-wide installation for the current Agent once the platform is ready. Verify the installed files and preserve custom copies.
+For the README setup request, start with [AGENT_DEPLOY.md](AGENT_DEPLOY.md).
+Deployment requires no preinstalled Skill. Step 6 covers user-wide installation for the current Agent once the platform is ready. Verify the installed files and preserve custom copies.
 If they only want installation, stop there. Otherwise check for an existing service before suggesting a new one.
 Guide the owner one action at a time. Never collect passwords or payment information.
 

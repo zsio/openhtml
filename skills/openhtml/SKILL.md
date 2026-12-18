@@ -22,7 +22,7 @@ Check the current Agent’s project and user-wide skills first. Preserve custom 
 npx skills add zsio/openhtml
 ```
 
-When installing on behalf of the user, choose the target Agent, scope and CLI options for their environment and stated preferences. The repository README prompt requests a user-wide install for the current Agent after platform setup. For that prompt verify user-wide discovery even if a project copy exists. Avoid interactive prompts in unattended sessions. Verify the installed directory contains both SKILL.md and scripts/device.mjs. If incomplete, report it and offer to update. If discovery needs a restart, read the installed SKILL.md now and suggest a new session for automatic discovery. If declined, use this checkout for this session. Never install repeatedly or clone the server just to pair.
+When installing on behalf of the user, choose the target Agent, scope and CLI options for their environment and stated preferences. For Step 6 of AGENT_DEPLOY.md, install for the current Agent user-wide unless the user chooses otherwise. Verify user-wide discovery even if a project copy exists. Avoid interactive prompts in unattended sessions. Verify the installed directory contains both SKILL.md and scripts/device.mjs. If incomplete, report it and offer to update. If discovery needs a restart, read the installed SKILL.md now and suggest a new session for automatic discovery. If declined, use this checkout for this session. Never install repeatedly or clone the server just to pair.
 
 ## New Cloudflare service
 
