@@ -22,7 +22,7 @@ Check the current Agent’s project and user-wide skills first. Preserve custom 
 npx skills add zsio/openhtml
 ```
 
-When installing on behalf of the user, choose the target Agent, scope and CLI options for their environment and stated preferences. Avoid interactive prompts in unattended sessions. Verify the installed directory contains both SKILL.md and scripts/device.mjs. If incomplete, report it and offer to update. If discovery needs a restart, read the installed SKILL.md now and suggest a new session for automatic discovery. If declined, use this checkout for this session. Never install repeatedly or clone the server just to pair.
+When installing on behalf of the user, choose the target Agent, scope and CLI options for their environment and stated preferences. The repository README prompt requests a user-wide install for the current Agent after platform setup. For that prompt verify user-wide discovery even if a project copy exists. Avoid interactive prompts in unattended sessions. Verify the installed directory contains both SKILL.md and scripts/device.mjs. If incomplete, report it and offer to update. If discovery needs a restart, read the installed SKILL.md now and suggest a new session for automatic discovery. If declined, use this checkout for this session. Never install repeatedly or clone the server just to pair.
 
 ## New Cloudflare service
 
@@ -52,7 +52,7 @@ Run only the applicable command. Only exit 0 with **PAIRED** means authenticated
 node "$SKILL_DIR/scripts/device.mjs" connect "$ADMIN_URL"
 ```
 
-If only curl and sh are available, use the [manual pairing path](https://github.com/zsio/openhtml#配对一次) on a trusted origin, then check the section 3 capabilities response (HTTP 200, contract 1, action capabilities, data.role device) and match curl's effective origin before publishing. Never send management credentials to a preview. If the user only wanted connection, finish without publishing.
+If only curl and sh are available, use the [manual pairing path](https://github.com/zsio/openhtml/blob/main/docs/GUIDE.md#配对一次) on a trusted origin, then check the section 3 capabilities response (HTTP 200, contract 1, action capabilities, data.role device) and match curl's effective origin before publishing. Never send management credentials to a preview. If the user only wanted connection, finish without publishing.
 
 ## 2. Select the public artifact
 

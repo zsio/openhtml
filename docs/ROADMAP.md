@@ -1,6 +1,6 @@
 # OpenHTML 产品与任务计划
 
-[当前使用说明](../README.md) · [开发约束](../AGENTS.md) · [发布 Skill](../skills/openhtml/SKILL.md) · [部署指南](../AGENT_DEPLOY.md)
+[当前使用说明](GUIDE.md) · [开发约束](../AGENTS.md) · [发布 Skill](../skills/openhtml/SKILL.md) · [部署指南](../AGENT_DEPLOY.md)
 
 以下勾选代表本地实现与验收，生产环境未迁移、未部署。使用 [实际命令表](COMMANDS.md) 核对接口和字段。[升级指南](UPGRADE.md) 列出迁移、回退、运行预算及安全边界。T01 草案保留作为设计记录。
 

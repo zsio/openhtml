@@ -201,10 +201,12 @@ curl -qfsS "https://$HOST/llms.txt"
 
 ## Step 6 · 首台电脑、Skill 与全链路验收
 
-平台初始化后，引导用户[安装 Skill](skills/openhtml/SKILL.md#installation)。已安装或已婉拒就跳过。安装 Skill、Cloudflare 授权、管理台登录和设备配对各自独立。按 [设备认证说明](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 执行。在本次部署的仓库根目录运行：
+平台初始化后，按 [Skill 安装说明](skills/openhtml/SKILL.md#installation) 执行。首页提示词已要求为当前 Agent 全局安装 `openhtml`。由 Agent 选择适合当前环境的参数并执行，已有全局安装时先验证复用，保留用户自定义版本。若用户另有安装范围要求或明确跳过，以用户选择为准。
+
+核对当前 Agent 的全局列表及安装目录中的 `SKILL.md` 和 `scripts/device.mjs`。仅有仓库源码或项目内副本不能算全局安装成功。把实际安装目录的绝对路径设为 `SKILL_DIR`，再按 [设备认证说明](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 连接。若用户跳过安装，可用本次部署仓库中的 `skills/openhtml` 目录。
 
 ```sh
-node skills/openhtml/scripts/device.mjs connect "https://$HOST"
+node "$SKILL_DIR/scripts/device.mjs" connect "https://$HOST"
 ```
 
 已配对时自动验证并复用。未配对时保持进程运行，立即把激活链接、临时码和设备名交给管理员，请本人在 10 分钟内登录、输入码并核对名称，点击「批准设备」。只认最终退出码 0 和目标管理台的 `PAIRED`。认证失效或指向别的实例时保留旧配置，按 Skill 使用独立 HOME，后续验收沿用该 HOME。拒绝、超时或验证失败时停止，不传页面。

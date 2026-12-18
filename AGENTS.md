@@ -11,7 +11,7 @@ Publishing an HTML page, static build, ZIP, TAR or gzip TAR requires only curl a
 ### Product decisions for future work
 
 Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](docs/COMMANDS.md) for shipped interfaces. [T01](docs/T01-API.md) records design proposals and test cases.
-[README.md](README.md) and the running service define available behavior. Never advertise planned flags or protection as shipped.
+[The usage and development guide](docs/GUIDE.md) and the running service define available behavior. Never advertise planned flags or protection as shipped.
 
 - Give every user operation a dashboard path and a documented curl path with equivalent authorization, results and errors.
   Share server-side rules. Keep device privileges scoped. Update the publishing skill and served `/llms.txt` with each contract change.
@@ -26,7 +26,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 ## 2. Intent routing
 
 When someone discovers this repository and wants to get started, read [the Skill](skills/openhtml/SKILL.md).
-Deployment requires no preinstalled Skill. When installing, choose the scope and options for the user’s Agent, verify the installed files and preserve custom copies.
+Deployment requires no preinstalled Skill. The README prompt requests a user-wide installation for the current Agent once the platform is ready. Verify the installed files and preserve custom copies.
 If they only want installation, stop there. Otherwise check for an existing service before suggesting a new one.
 Guide the owner one action at a time. Never collect passwords or payment information.
 
@@ -142,4 +142,4 @@ Never commit credentials. After every code change complete all four checks befor
 - `pnpm build` — build the Worker and admin assets into `.cloudflare/output/v1/`.
 
 For deployment-related changes, also inspect `pnpm exec cf deploy --prebuilt --dry-run`.
-Keep this map, the publishing skill, [README.md](./README.md) and deployment commands synchronized.
+Keep this map, the publishing skill, [README.md](./README.md), [the guide](docs/GUIDE.md) and deployment commands synchronized.
