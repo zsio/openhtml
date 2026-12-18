@@ -12,7 +12,7 @@ Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目�
 
 ## Step 1 · 检查工具链与身份
 
-第一次接触项目时，先按 [Skill 的全局安装说明](skills/openhtml/SKILL.md#global-installation) 引导安装，已完成或已婉拒就跳过。只想连接已有平台时直接走 [设备认证](skills/openhtml/SKILL.md#1-verify-or-connect-the-device)，不执行部署。
+搭建平台无需预装 Skill。只想连接已有平台时直接走 [设备认证](skills/openhtml/SKILL.md#1-verify-or-connect-the-device)，不执行部署。
 
 **给新手一次一个动作。** Agent 自己运行命令，遇到需要本人处理的步骤，给可点击的链接、按钮名称和完成标志。回来后重新检查该步，别让用户复制终端输出或提供密钥。先说明域名需要付费，云服务可能按用量收费。注册、验证、付费和订阅由用户本人在 Cloudflare 页面操作，Agent 不代点。
 
@@ -199,9 +199,9 @@ curl -qfsS "https://$HOST/llms.txt"
 自行填写用户名和至少 12 个字符的密码，点击「创建并登录」。不要向用户索取密码。
 请用户确认已亲自登录，并重新查询到 `ready` 后再配对。若全新实例在用户建号前意外变成 `ready`，立即暂停并核查归属，不向其发送文件或尝试重置账号。
 
-## Step 6 · 首台电脑、全局 Skill 与全链路验收
+## Step 6 · 首台电脑、Skill 与全链路验收
 
-全局 Skill 安装、Cloudflare 授权、管理台登录和设备配对各自独立。按 [设备认证说明](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 执行。在本次部署的仓库根目录运行：
+平台初始化后，引导用户[安装 Skill](skills/openhtml/SKILL.md#installation)。已安装或已婉拒就跳过。安装 Skill、Cloudflare 授权、管理台登录和设备配对各自独立。按 [设备认证说明](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 执行。在本次部署的仓库根目录运行：
 
 ```sh
 node skills/openhtml/scripts/device.mjs connect "https://$HOST"

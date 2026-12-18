@@ -8,13 +8,11 @@ OpenHTML 是开源、自托管的静态网页分享工具。团队管理员搭�
 
 用能在你电脑上运行命令的助手（例如 Codex），不需要自己下载代码或敲命令。
 
-> 请读 https://github.com/zsio/openhtml ，帮我全局安装官方 openhtml Skill（已安装就检查版本），检查这台电脑能否连接 OpenHTML。有管理台就直接连接，不确定就先问我。确实没有就带我从注册 Cloudflare、选购域名开始，一步步搭好，直到我建好管理员账号、批准设备，你验证成功。需要我操作时一次只告诉我下一步。
-
-给助手的[安装与连接步骤](skills/openhtml/SKILL.md)包含全局安装命令和设备检查方法。
+> 请读 https://github.com/zsio/openhtml ，按 AGENT_DEPLOY.md 带我从注册 Cloudflare、选购域名开始，搭好 OpenHTML。等我创建管理员账号后，帮我安装 Skill、连接设备并验证分享链接。需要我操作时一次只告诉我下一步。
 
 **已经有管理台？** 把下面的网址换成自己的管理台地址。只需管理员批准设备，不需要 Cloudflare 账号。
 
-> 请从 https://github.com/zsio/openhtml 全局安装 openhtml Skill，已有就复用。连接我的管理台 https://drop.example.com ，先检查认证，没连上就发我配对码。只连接，不发布网页。
+> 请从 https://github.com/zsio/openhtml 安装 openhtml Skill，已有就复用。连接我的管理台 https://drop.example.com ，先检查认证，没连上就发我配对码。只连接，不发布网页。
 
 **已经连上？** 直接说“用 OpenHTML 把活动介绍页和配图一起公开分享 7 天。检查图片和翻页按钮，把链接发给我。”
 
@@ -83,16 +81,15 @@ curl -qfsS https://drop.example.com/auth/setup | OPENHTML_DEVICE_NAME="办公电
 CI 或其他工具可以在管理台「设备」页创建命名 API Key，完整值仅显示一次。设备和手动创建的 Key
 权限相同，可以重命名或单独吊销。吊销不会删除站点，也不会将站点移交给同名新设备。
 
-## 给 AI Agent 全局安装 Skill
+## 安装 OpenHTML Skill
 
-喜欢自己操作时，从 [官方仓库 zsio/openhtml](https://github.com/zsio/openhtml) 安装。下面以 Codex 为例，其他助手请替换 `-a` 后的名称。
+如果想自己安装，在终端运行下面这条命令，按提示操作即可。
 
 ```sh
-npx --yes skills add zsio/openhtml --skill openhtml -g -a codex -y
-npx --yes skills list -g -a codex
+npx skills add zsio/openhtml
 ```
 
-[内置 Skill](skills/openhtml/SKILL.md) 可安装到 `~/.agents/skills/openhtml`。安装后可让助手引导搭建、连接和分享。若当前会话没有发现 Skill，请新开会话。安装本身不会授权任何设备。
+也可以让助手根据你的使用场景选择安装范围和参数。安装后按 [Skill 说明](skills/openhtml/SKILL.md) 连接平台。若当前会话没有发现 Skill，请新开会话。安装本身不会授权任何设备。
 
 > 把这份可公开的 HTML 演示文稿用 OpenHTML 分享 24 小时，生成新网址，确认能打开后把链接给我。
 

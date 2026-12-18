@@ -26,7 +26,7 @@ Read [the task plan](docs/ROADMAP.md) for dependencies and [the command guide](d
 ## 2. Intent routing
 
 When someone discovers this repository and wants to get started, read [the Skill](skills/openhtml/SKILL.md).
-Offer a global install for their Agent first, verify the installed files and avoid replacing custom copies.
+Deployment requires no preinstalled Skill. When installing, choose the scope and options for the user’s Agent, verify the installed files and preserve custom copies.
 If they only want installation, stop there. Otherwise check for an existing service before suggesting a new one.
 Guide the owner one action at a time. Never collect passwords or payment information.
 
@@ -98,8 +98,8 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 - First-run setup uses only a username and password at `/login` from any network. Do not require a setup code or a deployment IP. The owner enters them privately. Never request or generate a password for them.
 - `migrations/0003_accounts.sql` and `src/worker/auth/account.ts` own single-admin setup, login and password rotation.
   Browser sessions and device API keys are distinct. Never authorize a device directly through D1 or accept administrator passwords as API keys.
-  The official Skill source is `zsio/openhtml --skill openhtml`.
-- `skills/openhtml/SKILL.md` is the globally installable onboarding and publishing skill. Its `scripts/device.mjs` checks the instance and pairs devices. `test/skill.test.ts` exercises it with curl.
+  The official Skill source is `zsio/openhtml`.
+- `skills/openhtml/SKILL.md` is the installable onboarding and publishing skill. Its `scripts/device.mjs` checks the instance and pairs devices. `test/skill.test.ts` exercises it with curl.
 - `test/fixture.ts` provides isolated D1 and request fixtures. `test/auth.test.ts` covers sessions and pairing.
 - `test/deploy.test.ts` covers routing, ownership, expiration, concurrency and preview semantics.
 - `test/tar-stream.test.ts` covers fragmented archives, paths and limits.

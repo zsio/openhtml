@@ -14,7 +14,7 @@ function Command({ command }: { command: string }) {
 
 export function Terminal() {
   const [open, setOpen] = useState(false);
-  const prompt = `请从 https://github.com/zsio/openhtml 全局安装 openhtml Skill，已安装就复用。检查这台设备是否已连接 ${location.origin}。如需配对，请发我激活链接和配对码，等我批准后验证。只连接，不发布网页。`;
+  const prompt = `请从 https://github.com/zsio/openhtml 安装 openhtml Skill，已安装就复用。检查这台设备是否已连接 ${location.origin}。如需配对，请发我激活链接和配对码，等我批准后验证。只连接，不发布网页。`;
   return (
     <>
       <button className="btn secondary" onClick={() => setOpen(true)}>
@@ -37,7 +37,7 @@ export function Terminal() {
             <summary className="cursor-pointer">手动安装和配对命令</summary>
             <div className="grid gap-5 mt-4">
               <div>
-                <h3>安装全局 AI Skill</h3>
+                <h3>安装 OpenHTML Skill</h3>
                 <Command command={INSTALL} />
               </div>
               <div>

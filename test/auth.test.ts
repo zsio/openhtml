@@ -329,7 +329,7 @@ describe("account lifecycle", () => {
         .status,
     ).toBe(410);
     const instructions = await (await request("/llms.txt")).text();
-    expect(instructions).toContain("zsio/openhtml --skill openhtml");
+    expect(instructions.split("\n")).toContain("npx skills add zsio/openhtml");
   });
   test("throttles repeated sign-in attempts", async () => {
     for (let i = 0; i < 10; i++) expect((await login("incorrect")).status).toBe(401);

@@ -8,7 +8,7 @@ export const meta = new Hono<AppEnv>()
   .get("/llms.txt", (c) =>
     c.text(`# OpenHTML · ${c.var.url.host}
 
-Offer global installation of the official OpenHTML skill if missing. Use the user's Agent:
+Offer to install the official OpenHTML skill if missing. Choose the scope and options for the user's Agent.
 ${INSTALL}
 This is an existing service. No Cloudflare access or redeployment is needed.
 Use the installed Skill's scripts/device.mjs status ${c.var.url.origin} after confirming this admin origin.

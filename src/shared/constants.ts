@@ -26,7 +26,7 @@ export const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export const CODE = /^[A-Z2-9]{4}-[A-Z2-9]{4}$/;
 export const MIB = 1024 * 1024;
 export const MAX_ZIP_MB = 32;
-export const INSTALL = "npx skills add zsio/openhtml --skill openhtml -g";
+export const INSTALL = "npx skills add zsio/openhtml";
 
 const mime: Record<string, string> = {
   html: "text/html",

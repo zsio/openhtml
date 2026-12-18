@@ -1,6 +1,6 @@
 ---
 name: openhtml
-description: Help people start using OpenHTML from GitHub, install its global skill, set up a self-hosted instance on Cloudflare, initialize the administrator, connect or reauthorize an Agent, and publish, update or remove HTML pages, presentations, reports, dashboards, lessons and built static sites. 用 OpenHTML 分享网页、从零搭建、注册 Cloudflare、购买专用域名、配对或检查设备认证。Use Cloudflare only for an explicitly requested OpenHTML service deployment.
+description: Help people start using OpenHTML from GitHub, install its skill, set up a self-hosted instance on Cloudflare, initialize the administrator, connect or reauthorize an Agent, and publish, update or remove HTML pages, presentations, reports, dashboards, lessons and built static sites. 用 OpenHTML 分享网页、从零搭建、注册 Cloudflare、购买专用域名、配对或检查设备认证。Use Cloudflare only for an explicitly requested OpenHTML service deployment.
 ---
 
 # OpenHTML
@@ -9,25 +9,24 @@ Use the user's language. Give a beginner one action at a time, with a clickable 
 
 ## Start where the user is
 
-- **Just found the repository** or wants to get started: offer global installation for their current Agent first. If already authorized, install now. If they only want installation, verify it and finish. For a tour or code review, explain without changing anything.
+- **Just found the repository** or wants to get started: check whether they need a new service or have an existing admin URL. Deployment requires no prior Skill installation. Offer installation when connecting. If they only want installation, verify it and finish. For a tour or code review, explain without changing anything.
 - **Connect, check, share or manage**: use the device flow below. Never ask for Cloudflare access or install cf for an existing service. A missing local configuration says nothing about whether the team has a server.
 - **Explicitly wants a new service**: follow the deployment section. If intent is unclear and no device or URL is known, ask “你们已经有 OpenHTML 管理台网址了吗？有的话发我网址就行。没有的话，我可以带你从头搭建。” A preview link is not an admin address. Do not infer permission to provision, purchase or publish.
-- Distinguish global installation (instructions), Cloudflare authorization (infrastructure), administrator login (browser) and device pairing (Agent). None proves the others.
+- Distinguish Skill installation (instructions), Cloudflare authorization (infrastructure), administrator login (browser) and device pairing (Agent). None proves the others.
 
-## Global installation
+## Installation
 
-Use the actual Agent's global skill inventory. Preserve existing custom copies. If missing and requested, check Node LTS, npx and Git, help install missing tools with the user's permission, then run for Codex:
+Check the current Agent’s project and user-wide skills first. Preserve custom copies. If installation is requested, check Node LTS, npx and Git. For manual installation show this command:
 
 ```sh
-npx --yes skills add zsio/openhtml --skill openhtml -g -a codex -y
-npx --yes skills list -g -a codex
+npx skills add zsio/openhtml
 ```
 
-For another Agent substitute its supported identifier after checking the CLI. Verify the installed directory contains both SKILL.md and scripts/device.mjs (for Codex usually ~/.agents/skills/openhtml). If incomplete, report it and offer to update. If discovery needs a restart, read the installed SKILL.md now and suggest a new session for automatic discovery. If declined, use this checkout for this session. Never install repeatedly or clone the server just to pair.
+When installing on behalf of the user, choose the target Agent, scope and CLI options for their environment and stated preferences. Avoid interactive prompts in unattended sessions. Verify the installed directory contains both SKILL.md and scripts/device.mjs. If incomplete, report it and offer to update. If discovery needs a restart, read the installed SKILL.md now and suggest a new session for automatic discovery. If declined, use this checkout for this session. Never install repeatedly or clone the server just to pair.
 
 ## New Cloudflare service
 
-Use an existing trusted OpenHTML checkout or run `git clone https://github.com/zsio/openhtml.git` in a fresh directory. The globally installed Skill is not the server checkout. Read AGENTS.md and **AGENT_DEPLOY.md** in that checkout immediately. Follow its six steps in order, including account signup, domain selection or purchase, R2, CLI preflight, deployment, initialization, device verification and the harmless preview test. Use the official [deployment guide](https://github.com/zsio/openhtml/blob/main/AGENT_DEPLOY.md) if locating the repository. Never automate the Cloudflare dashboard. The owner handles signup, verification, purchases, subscriptions, authorization and private password entry. Do not leave a new public instance unclaimed while waiting for the owner to come online. At Step 6 use the device flow below with the exact HTTPS admin origin on the selected domain, then finish the deployment guide. Verify the login, activation and preview hosts. Never substitute localhost, a development port or a sample domain for the deployed service.
+Use an existing trusted OpenHTML checkout or run `git clone https://github.com/zsio/openhtml.git` in a fresh directory. The installed Skill is not the server checkout. Read AGENTS.md and **AGENT_DEPLOY.md** in that checkout immediately. Follow its six steps in order, including account signup, domain selection or purchase, R2, CLI preflight, deployment, initialization, device verification and the harmless preview test. Use the official [deployment guide](https://github.com/zsio/openhtml/blob/main/AGENT_DEPLOY.md) if locating the repository. Never automate the Cloudflare dashboard. The owner handles signup, verification, purchases, subscriptions, authorization and private password entry. Do not leave a new public instance unclaimed while waiting for the owner to come online. At Step 6 use the device flow below with the exact HTTPS admin origin on the selected domain, then finish the deployment guide. Verify the login, activation and preview hosts. Never substitute localhost, a development port or a sample domain for the deployed service.
 
 ## 1. Verify or connect the device
 
