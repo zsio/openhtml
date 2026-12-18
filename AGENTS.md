@@ -30,8 +30,9 @@ Deployment requires no preinstalled Skill. Step 6 covers user-wide installation 
 If they only want installation, stop there. Otherwise check for an existing service before suggesting a new one.
 Guide the owner one action at a time. Never collect passwords or payment information.
 
-1. Deploy the **OpenHTML service** into the user's Cloudflare account or domain.
+1. Install, check, upgrade or repair the **OpenHTML service** into the user's Cloudflare account or domain.
    Read [AGENT_DEPLOY.md](./AGENT_DEPLOY.md) immediately and follow its six steps in order.
+   For maintenance follow [docs/UPGRADE.md](docs/UPGRADE.md). Version checks need no cf. Keep the open-source service single-admin.
    Reuse the deployment agent's cf authentication. Never store Cloudflare credentials in OpenHTML.
    Use the CLI only. Follow Step 3 for missing cf commands.
    Never fall back to dashboard automation. Stop on incomplete checks or missing permissions.
@@ -84,7 +85,7 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 - `src/worker/routes/preview.ts` handles per-site GET/HEAD, SPA fallback, conditional responses and 410.
 - `src/worker/routes/deploy.ts` handles PUT/DELETE, ownership, locks and version staging.
 - `src/worker/routes/api.ts` defines the management RPC contract, pairing and credential revocation.
-- `src/worker/routes/meta.ts` serves `/auth/setup` and `/llms.txt` for the current administrator origin.
+- `src/worker/routes/meta.ts` serves `/api/version`, `/auth/setup` and `/llms.txt` for the current administrator origin.
 
 ### SPA, operations and tests
 
@@ -94,6 +95,8 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 - `src/web/components/` contains `Layout.tsx`, `Uploader.tsx`, `Terminal.tsx` and `ui.tsx`.
 - `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
 - `src/web/styles.css` owns the responsive light theme.
+- `scripts/openhtml.mjs` and `scripts/ops/` manage operator-approved installs, checks, upgrades and repairs. Never enable unattended updates by default.
+- `scripts/build-release.mjs` packages unconfigured builds for GitHub Releases. Follow [docs/RELEASE.md](docs/RELEASE.md) and [the installer tests](test/ops.test.mjs).
 - `scripts/check-routes.mjs` lists routes and custom domains via the global cf client and its active profile.
 - First-run setup uses only a username and password at `/login` from any network. Do not require a setup code or a deployment IP. The owner enters them privately. Never request or generate a password for them.
 - `migrations/0003_accounts.sql` and `src/worker/auth/account.ts` own single-admin setup, login and password rotation.

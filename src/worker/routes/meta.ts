@@ -1,9 +1,11 @@
 import { Hono } from "hono";
+import { version } from "../../../package.json";
 import { INSTALL } from "../../shared/constants";
 import { setupScript } from "../auth/setup-script";
 import type { AppEnv } from "../env";
 
 export const meta = new Hono<AppEnv>()
+  .get("/api/version", (c) => c.json({ name: "openhtml", version }))
   .get("/auth/setup", (c) => c.text(setupScript(c.var.url.origin)))
   .get("/llms.txt", (c) =>
     c.text(`# OpenHTML · ${c.var.url.host}
@@ -11,6 +13,7 @@ export const meta = new Hono<AppEnv>()
 Offer to install the official OpenHTML skill if missing. Choose the scope and options for the user's Agent.
 ${INSTALL}
 This is an existing service. No Cloudflare access or redeployment is needed.
+For an explicit service version check use GET ${c.var.url.origin}/api/version. Only the operator handles upgrades via AGENT_DEPLOY.md.
 Use the installed Skill's scripts/device.mjs status ${c.var.url.origin} after confirming this admin origin.
 For connection requests use connect with the same origin. For status-only requests stop after checking.
 

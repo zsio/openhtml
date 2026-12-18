@@ -1,12 +1,12 @@
 # 将 OpenHTML 部署到自己的 Cloudflare 账号
 
-本流程供本地 AI Agent 执行。团队管理员搭建一次后，办公人员就可以通过已配对的助手或管理台分享 HTML 演示文稿和报告。只有在用户要求部署服务端时才操作云资源。
+本流程供本地 AI Agent 执行。个人版只有一个管理员，可批准多台设备。只有在用户要求部署服务端时才操作云资源。
 若用户要把一个网页发到已有实例，请直接使用 [发布 Skill](./skills/openhtml/SKILL.md)。
 
 只有服务端部署、升级和基础设施维护使用 Cloudflare 权限。Agent 全程使用命令行，不自动操作控制台。
 Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目录、仓库、D1 或 Worker。
 首次部署后由用户设置管理员账号和密码。包括首台电脑在内，所有设备均须管理员批准配对，后续发布和管理站点都不需要 cf。
-在仓库根目录执行命令。Cloudflare 操作直接用 `cf`，项目依赖、测试和构建用 `pnpm`。
+在可信仓库根目录执行命令。使用 GitHub 稳定版预构建包，Agent 直接调用全局 `cf`，用户不必构建或维护源码。
 以下大写名称是本次操作的本地 Shell 变量，由 Agent 根据查询结果填写。不要把它们添加到 Worker。
 禁止打印密钥到日志、提交本机配置、读取用户的 curlrc 或使用 `--force` 跳过资源冲突。
 
@@ -14,17 +14,17 @@ Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目�
 
 搭建平台无需预装 Skill。收到仓库链接和搭建请求后，由 Agent 判断进度，按需提问，不要求用户提前准备域名或理解部署流程。
 
+- **只检查版本、升级、修复或设置自动更新**时，先读[维护指南](docs/UPGRADE.md)。只检查版本不需要 cf。不要对旧实例执行首次安装。
 - **已有平台**：先从上下文或 [设备认证检查](skills/openhtml/SKILL.md#1-verify-or-connect-the-device) 确认管理台。若用户想用已有平台，按第 6 步安装 Skill 并核验设备，完成后停止。无需 Cloudflare 授权，也不发布测试页，除非用户明确要求。
 - **需要新建**：本机没配对不代表没有平台。意图不明确时只问是否已经有管理台。确认新建后，复用可信的仓库副本，或在新目录执行 `git clone https://github.com/zsio/openhtml.git` 并进入仓库。继续本步，按第 2 步处理域名。
 
 **给新手一次一个动作。** Agent 自己运行命令，遇到需要本人处理的步骤，给可点击的链接、按钮名称和完成标志。回来后重新检查该步，别让用户复制终端输出或提供密钥。先说明域名需要付费，云服务可能按用量收费。注册、验证、付费和订阅由用户本人在 Cloudflare 页面操作，Agent 不代点。
 
-使用项目指定的 Node.js LTS 和 pnpm，缺少工具时由 Agent 协助补齐。全局安装或更新 Cloudflare CLI，后续直接使用 `cf`。不要用 Bun 运行 cf。Windows 请在同一 WSL 环境完成安装、部署和配对。
+使用 Node.js LTS、npm 和 Git，缺少工具时由 Agent 协助补齐。全局安装或更新 Cloudflare CLI，后续直接使用 `cf`。不要用 Bun 运行 cf。Windows 请在同一 WSL 环境完成安装、部署和配对。
 
 ```sh
 npm install -g cf@latest
 cf --version
-pnpm install --frozen-lockfile
 cf auth whoami
 ```
 
@@ -71,120 +71,51 @@ cf zones list --status active --per-page 50 --page 1
 2. 请用户核对完整拼写、注册年数、首期总价、续费价格、币种和自动续费安排。由本人填写真实联系人及付款资料，阅读条款，决定是否点击 Complete purchase。不要接收支付截图，也不要替用户同意条款。[官方购域说明](https://developers.cloudflare.com/registrar/get-started/register-domain/)
 3. 购买后提醒检查注册联系人验证邮件和自动续费设置。回到上面的 CLI 查询，确认域名确实在目标账号且已 active。尚在处理中就稍后复查，付款结果不明时先核订单，不能重复购买。用户不想购买且无可用域名时停在这里。
 
-确认管理台子域名（默认 `drop`）和预览前缀（默认 `p-`，可留空）。正式地址必须来自用户选定的域名。管理台、登录、激活和设备认证统一使用 `https://$HOST`，分享页使用 `https://$PREFIX<随机名>.$ZONE`。文档中的 example.com 仅作示例。localhost 和 .localhost 仅供本机开发，不能用作部署结果或回退地址。
+确认管理台子域名（默认 `drop`）和预览前缀（默认 `p-`，可留空）。正式地址必须来自用户选定的域名。管理台、登录、激活和设备认证统一使用 `https://$HOST`，分享页使用 `https://$PREFIX<随机名>.$ZONE`。文档中的 example.com 仅作示例。不得用开发地址作为部署结果或回退地址。
 展示一个实际预览地址并提醒用户，未启用密码的预览对外公开。域名和标签使用小写 ASCII 或 Punycode。
-核对 Zone 所属账号和当前身份，将该账号的 ID 写到配置顶层 `accountId`，避免多账号时误操作。配置只保留在部署工作区，不提交到公开仓库。
+核对 Zone 所属账号和当前身份。安装器在独立临时目录中指定账号和绑定，不修改仓库配置。
 把查询得到的值代入下例。不要要求用户手填环境文件。
 
 ```sh
 ZONE='example.com'
-ACCOUNT_ID='替换为区域所属账号的 ID'
-ZONE_ID='替换为已选区域的 ID'
 ADMIN='drop'
 PREFIX='p-'
 HOST="$ADMIN.$ZONE"
 ```
 
-## Step 3 · 检查资源、DNS 和路由冲突
+## Step 3 · 只读预检与确认
 
 ```sh
-cf r2 buckets list
-cf d1 list --name openhtml-db
-cf workers scripts search --name openhtml
-cf workers list --page 1 --per-page 10
-cf dns records list --zone "$ZONE_ID" --name "$HOST"
-cf dns records list --zone "$ZONE_ID" --name "*.$ZONE"
-cf dns records list --zone "$ZONE_ID" --per-page 100 --page 1
-cf ssl certificate-packs list --zone "$ZONE_ID"
+node scripts/openhtml.mjs setup "$ZONE" --admin "$ADMIN" --prefix "$PREFIX"
 ```
 
-逐页检查 `cf workers list` 返回的每个 Worker 的 `references.domains`，按 `zone_id` 和 `hostname` 核对自定义域名。
-该字段不包含区域路由。用下列脚本沿用全局 cf 登录，只读查询路由和自定义域名。使用命名配置时，在同一终端导出 `CLOUDFLARE_AUTH_PROFILE`。
-若新版 cf 的内部接口变化导致脚本无法运行，用 `cf cli search` 查找对应的只读命令。未完整核验前停止部署，禁止用写操作探测路由。
+Agent 检查返回的账号、Zone、管理台、预览示例、Worker、D1、R2、路由、证书和 DNS。默认使用专用 Zone、`openhtml`、`openhtml-db`、`openhtml-sites`。安装器核对 GitHub 正式版摘要、运行配置和迁移文件。它不会接管来历不明的同名资源。遇到以下情况先处理，再重跑。
+
+- **EXISTING** 表示已有服务。核对归属，按第 5 步确认建号状态，再做第 6 步。不得重复初始化。
+- 若已确认 R2 未开通，请用户在同账号打开 [R2 概览](https://dash.cloudflare.com/?to=/:account/r2/overview)，查看免费额度、超额费用和结算信息，自行决定是否开通。遇到 403 先核实权限。
+- DNS 或路由冲突时另选专用域名。`*.域名/*` 可能接管其他业务，预览前缀只能过滤进入 Worker 的请求。等待通配证书生效，保持桶私有。
+- 遇到权限不足、分页不完整、版本校验失败、无法确认归属或连接失败时停止写入。用 `cf cli search` 和[逐项核查说明](docs/MANUAL_DEPLOY.md)排查，禁止自动降级到未发布的 main、覆盖配置或跳过检查。
+
+用一句话向用户说明将在哪个账号、哪个域名启用服务，列出拟创建或复用的资源、管理和预览地址、费用与公开范围。确认操作在授权内。把本次输出的 `plan` 值赋给本地变量 `PLAN`，数字和参数由 Agent 处理。
+
+## Step 4 · 准备存储与部署预检
 
 ```sh
-node scripts/check-routes.mjs "$ACCOUNT_ID" "$ZONE_ID"
+node scripts/openhtml.mjs setup "$ZONE" --admin "$ADMIN" --prefix "$PREFIX" --apply "$PLAN"
 ```
 
-任一检查失败、分页不完整或返回 401/403，停止所有远端写入，报告失败的命令和缺少的权限。不能将失败当作空列表。
+只创建缺少的专用存储，对本次新库依次初始化并校验域名，用 `cf deploy --prebuilt --no-provision --dry-run` 检查配置。返回 `OWNER_REQUIRED` 时尚未对外发布。保留同一部署机、HOME 和 cf 身份，回执在 `~/.config/openhtml/deployments/`，不含凭证。中断后重新预检并使用新计划。写入结果不明先核对远端，不重复创建。旧库迁移另见[升级指南](docs/UPGRADE.md)。
 
-1. 若确定 R2 未开通，请用户在相同账号打开 [R2 概览](https://dash.cloudflare.com/?to=/:account/r2/overview)（Storage & databases → R2 → Overview），本人查看免费额度、超额费用和结算信息并决定是否开通。[官方开通说明](https://developers.cloudflare.com/r2/get-started/) 开通后重跑本步所有预检。单纯 403 先查权限，不要重复开通。
-2. 检查所有分页（R2 使用 `--cursor`），只复用已确认属于此实例的资源。重名时选择新名称并同步后文配置。
-3. 核对上述路由和 Custom Domains，并确认有效证书覆盖管理域名与通配预览域名。`*.example.com/*` 可能接管已有橙云子域名，
-   即使 DNS 泛解析记录原本不存在。`p-` 仅在 Worker 内过滤，无法保护这些业务。
-   任何重叠、已有通配记录、管理主机已占用或归属不明时，列出影响并请用户选择其他专用 Zone 或确认隔离方式。
-   不覆盖已有 DNS 或生产路由。核对 [Workers Routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) 和证书覆盖范围。
-4. 重部署时先保存原配置和当前版本信息，保留已生效的密钥、数据库、桶、站点与用户设置。
+## Step 5 · 上线与初始化
 
-## Step 4 · 建立存储、初始化 D1、配置并预检部署
-
-用一句话列出目标账号、域名、管理台和预览示例，以及准备新建或复用的资源、管理和预览路由和可能的费用。确保实际改动在用户确认的范围内，预检全部通过才继续。
-
-只对缺少的专用资源执行创建。记录 D1 返回的 UUID。保留 `--sql=` 中的等号，避免把 SQL 开头的注释当成命令选项。
+**首个成功提交的人会成为唯一管理员。** 提前把 `https://$HOST/login` 发给所有者，确认本人现在能立即建号。否则停在第 4 步。准备好后重新预检，用新返回的 `plan` 赋给 `PUBLISH_PLAN`，再执行第二条。
 
 ```sh
-cf r2 buckets create --name openhtml-sites
-cf d1 create --name openhtml-db
-DB_ID='替换为 D1 UUID'
-cf d1 query "$DB_ID" --sql="$(cat migrations/0001_init.sql)"
-cf d1 query "$DB_ID" --sql="$(cat migrations/0002_versions.sql)"
-cf d1 query "$DB_ID" --sql="$(cat migrations/0003_accounts.sql)"
+node scripts/openhtml.mjs setup "$ZONE" --admin "$ADMIN" --prefix "$PREFIX" --owner-ready
+node scripts/openhtml.mjs setup "$ZONE" --admin "$ADMIN" --prefix "$PREFIX" --owner-ready --apply "$PUBLISH_PLAN"
 ```
 
-旧实例先按 [迁移与回退指南](docs/UPGRADE.md) 核对备份和停写窗口，从 0001 升级依次执行 0002、0003，从 0002 升级只执行 0003。保留管理域名及临时访问域名路由。
-
-仅在新实例上写入用户确认的值。旧实例先查询当前设置，避免每次升级重置它们。
-
-```sh
-cf d1 query "$DB_ID" --sql "UPDATE settings SET value=CASE key WHEN 'base_domain' THEN ? WHEN 'admin_subdomain' THEN ? WHEN 'preview_prefix' THEN ? END, updated_at=unixepoch()*1000 WHERE key IN ('base_domain','admin_subdomain','preview_prefix')" --params "$ZONE" "$ADMIN" "$PREFIX"
-cf d1 query "$DB_ID" --sql "SELECT key,value FROM settings ORDER BY key"
-```
-
-编辑 `cloudflare.config.ts`，保留原 `entrypoint`、兼容性标志、`assets.runWorkerFirst: true`、`workersDev: false` 和三个绑定。
-将 `worker.env.DB` 改成 `bindings.d1({ name: "openhtml-db", id: "实际 UUID" })`，核对桶名。
-把 `worker.triggers` 改为下列数组并替换示例域名与管理台名称。路由的 `zone` 使用实际 Zone 名。
-
-```ts
-triggers: [
-  triggers.fetch({ pattern: "drop.example.com/*", zone: "example.com" }),
-  triggers.fetch({ pattern: "*.example.com/*", zone: "example.com" }),
-  triggers.scheduled({ schedule: "17 * * * *" }),
-],
-```
-
-首次建号只需用户名和密码，不限制用户所在网络。首个成功提交的人会成为唯一管理员。
-
-```sh
-pnpm test
-pnpm typecheck
-pnpm build
-cf deploy --prebuilt --dry-run
-```
-
-核对产物路径 `.cloudflare/output/v1/`、目标账号、两个路由、数据库 UUID、桶与 Static Assets。
-每次修改配置后重新构建，`--prebuilt` 只消费最近一次构建结果。
-
-若真实部署明确报告 Cron Trigger 达到[账号上限](https://developers.cloudflare.com/workers/platform/limits/)，
-只移除 `triggers.scheduled(...)`，保留两条 fetch 路由，重新构建、预检并重试。
-告诉用户过期访问仍返回 410 并安排清理，未再访问的对象与待回收版本需恢复定时任务才能自动回收。
-若失败发生在上传之后，先检查已生效的版本和密钥，避免重复创建或轮换凭证。
-
-## Step 5 · 发布 Worker、配置代理 DNS 并初始化账号
-
-**新实例上线前确保所有者现在就能建号。** 第一个成功提交的人会成为唯一管理员。提前给出登录网址，如所有者不在场，暂停在开放公网之前。域名可访问后立即引导建号，不要先做耗时验收。
-
-```sh
-cf deploy --prebuilt
-```
-
-新版不接收管理员密钥。旧版升级先按 [升级指南](docs/UPGRADE.md) 处理。
-更新 DNS 前再次核对 Step 3。仅对**缺少且已确认**的记录逐项创建橙云代理，绝不改写既有记录。
-
-```sh
-cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"$HOST\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
-cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"*.$ZONE\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
-curl -qfsS "https://$HOST/llms.txt"
-```
+安装器发布 Worker，核对路由，只新增缺失的代理 DNS。返回 `CREATE_OWNER` 时立即请用户建号。若上传后中断，先检查登录页，确保未留下无人认领的公网实例。DNS 未生效时勿反复发布。部分记录缺失时，在原部署机重新运行本步的只读命令，核对后补齐。
 
 等待 DNS、代理与证书就绪。确认返回正确实例的说明，检查 `https://$HOST/login`。不要跳过 TLS 验证。
 若刚创建记录后本机仍无法连接，分别查询 A 和 AAAA，对照系统解析缓存、递归 DNS 与代理记录。
@@ -224,3 +155,9 @@ printf '管理台 https://%s\n预览 %s\n' "$HOST" "$preview"
 
 交付时提醒管理员，默认分享链接公开可读，密码保护需在发布时选择，设备配对只控制发布权限。保持 R2 存储桶私有，避免绕过平台的有效期和删除检查。验收只用无敏感内容的测试页。
 报告实际可访问的 URL、有效期、设备和 Skill 状态、定时任务是否启用，以及任何未完成的 DNS 或账号操作。
+
+在完成新建的平台上执行一次只读版本检查。告知用户以后可以直接说“帮我检查或升级 OpenHTML”。默认仅在搭建验收和维护时检查并提示，未经明确授权不设定时任务、不自动升级。详情见[维护指南](docs/UPGRADE.md)。
+
+```sh
+node scripts/openhtml.mjs status "$ZONE" --admin "$ADMIN"
+```

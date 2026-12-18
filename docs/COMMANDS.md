@@ -2,6 +2,10 @@
 
 本文描述本仓库的实现。运行中的实例可能尚未升级，先确认能力。旧服务会忽略它不认识的请求头，切勿用 PUT 发送需要保护的文件。
 
+## 查看服务版本
+
+管理域名的 `GET /api/version` 返回 `name` 和 `version`，不需要登录。可在浏览器打开，或运行 `curl -qfsS https://drop.example.com/api/version`。仅旧版返回的“未知接口”表示该接口尚不可用。升级服务请用[维护指南](UPGRADE.md)，设备 Key 不能用于云资源操作。
+
 ## 配对设备
 
 管理台点「连接 AI 助手」。已有平台无需 cf。只检查本机是否有配置时用 `test -f "$HOME/.config/openhtml/curlrc"`。文件存在不代表凭证有效，登录网页也不会授权设备。

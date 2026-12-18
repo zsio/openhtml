@@ -172,7 +172,7 @@ Worker 仅绑定 `BUCKET`、`DB`、`ASSETS`。管理员密码经独立随机盐�
 - 每小时第 17 分钟最多下线 50 个过期站点，每轮回收最多 16 个版本前缀。删除先撤销访问，文件随后清理。停用 Cron 时过期校验仍生效，请在设置页手动清理。
 - 使用原生 gzip 解压。为接收 macOS `bsdtar` 管道的零填充，[兼容性设置](https://developers.cloudflare.com/workers/configuration/compatibility-flags/) 关闭严格尾部检查，读取器另验 gzip 长度、TAR 校验和及结束块。
 
-旧实例升级请阅读 [迁移和回退](UPGRADE.md)。
+已有实例可以直接请 Agent 检查版本、升级服务或修复域名。默认只提醒，管理员可以单独授权定期安装兼容补丁。详见[升级、修复和回退](UPGRADE.md)。
 
 ## 本地开发
 

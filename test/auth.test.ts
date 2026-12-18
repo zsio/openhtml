@@ -13,6 +13,14 @@ const login = (token = admin, host = origin) =>
   });
 
 describe("admin authentication", () => {
+  test("only the admin origin reports the installed version without credentials", async () => {
+    const { version } = await import("../package.json");
+    const response = await request("/api/version");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ name: "openhtml", version });
+    expect((await request("https://p-missing.example.com/api/version")).status).toBe(404);
+  });
+
   test("new admin hashes fit Workers limits and legacy local accounts still verify", async () => {
     const hash = await passwordHash(admin);
     const [rounds, salt, digest] = hash.split(".");

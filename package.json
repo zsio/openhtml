@@ -14,6 +14,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
+    "release:pack": "node scripts/build-release.mjs",
     "deploy": "cf deploy"
   },
   "dependencies": {
