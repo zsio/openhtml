@@ -191,7 +191,13 @@ pnpm dev
 pnpm test
 pnpm typecheck
 pnpm build
-pnpm exec cf deploy --prebuilt --dry-run
+```
+
+需要预检部署时，全局安装或更新 Cloudflare CLI，再直接运行 `cf`。
+
+```sh
+npm install -g cf@latest
+cf deploy --prebuilt --dry-run
 ```
 
 测试覆盖上传、设备授权、覆盖竞态、过期清理、归档解析与 workerd 集成。构建产物在 `.cloudflare/output/v1/`。

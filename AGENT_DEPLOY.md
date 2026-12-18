@@ -6,7 +6,7 @@
 只有服务端部署、升级和基础设施维护使用 Cloudflare 权限。Agent 全程使用命令行，不自动操作控制台。
 Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目录、仓库、D1 或 Worker。
 首次部署后由用户设置管理员账号和密码。包括首台电脑在内，所有设备均须管理员批准配对，后续发布和管理站点都不需要 cf。
-命令在仓库根目录运行，已按 Node 24 LTS、`cf 1.1.0` 和 `@cloudflare/vite-plugin 2.0.3` 核对。
+在仓库根目录执行命令。Cloudflare 操作直接用 `cf`，项目依赖、测试和构建用 `pnpm`。
 以下大写名称是本次操作的本地 Shell 变量，由 Agent 根据查询结果填写。不要把它们添加到 Worker。
 禁止打印密钥到日志、提交本机配置、读取用户的 curlrc 或使用 `--force` 跳过资源冲突。
 
@@ -19,34 +19,32 @@ Cloudflare 凭证由 cf 或部署环境管理，禁止存入 OpenHTML 配置目�
 
 **给新手一次一个动作。** Agent 自己运行命令，遇到需要本人处理的步骤，给可点击的链接、按钮名称和完成标志。回来后重新检查该步，别让用户复制终端输出或提供密钥。先说明域名需要付费，云服务可能按用量收费。注册、验证、付费和订阅由用户本人在 Cloudflare 页面操作，Agent 不代点。
 
-缺少工具时先检查 Git、Node、npm、pnpm 和 curl。在用户同意的范围内补齐，或引导从 [Node 官网](https://nodejs.org/en/download) 安装兼容的 LTS。缺 pnpm 可用 `npm install -g pnpm@10.30.3`，无需另装全局 cf。Windows 请在同一 WSL 环境完成安装、部署和后续配对。
+使用项目指定的 Node.js LTS 和 pnpm，缺少工具时由 Agent 协助补齐。全局安装或更新 Cloudflare CLI，后续直接使用 `cf`。不要用 Bun 运行 cf。Windows 请在同一 WSL 环境完成安装、部署和配对。
 
 ```sh
-node --version
-pnpm --version
+npm install -g cf@latest
+cf --version
 pnpm install --frozen-lockfile
-pnpm exec cf --version
-pnpm exec cf auth whoami
+cf auth whoami
 ```
 
-- 使用 `.node-version` 指定的 Node LTS 和 `package.json` 中的 pnpm 版本，禁止用 Bun 运行 cf。
 - 若确认没有账号，请用户打开 [Cloudflare 注册页](https://dash.cloudflare.com/sign-up)，本人填写邮箱和密码、创建账号，在邮件里完成验证。看不到验证邮件时检查垃圾邮件或重新发送。[官方注册说明](https://developers.cloudflare.com/fundamentals/account/create-account/)
 - 浏览器已登录也要核对 CLI 身份。未登录不等于没有账号。遇到网络或权限错误时先诊断，避免引导重复注册。
-- 优先复用部署 Agent 已有的 cf 登录。未登录时运行 [`pnpm exec cf auth login --no-browser`](https://developers.cloudflare.com/api/tooling/auth/login/)，
-  将授权链接交给管理员在自己的设备上批准，限时等待，再运行 `pnpm exec cf auth whoami` 核对身份。
-  已登录但权限不足时，用 `pnpm exec cf auth scopes` 诊断，说明缺少的权限，引导管理员为 cf 补授权，不覆盖已有登录。
+- 优先复用部署 Agent 已有的 cf 登录。未登录时运行 [`cf auth login --no-browser`](https://developers.cloudflare.com/api/tooling/auth/login/)，
+  将授权链接交给管理员在自己的设备上批准，限时等待，再运行 `cf auth whoami` 核对身份。
+  已登录但权限不足时，用 `cf auth scopes` 诊断，说明缺少的权限，引导管理员为 cf 补授权，不覆盖已有登录。
 - 尽量限定目标账号和 Zone。
   预检需要读取账号、Zone、DNS、SSL 证书、Workers Routes、Workers Scripts、D1 和 R2。
   正式部署另需编辑 DNS、Workers Routes、Workers Scripts、D1 和 R2。不要把令牌发到聊天、写进仓库、传入命令行参数或注入 Worker。
 - 不要提取 cf 私有凭证。切换身份后从 Step 1 重新核对账号。
-- 版本不同时先用匿名操作描述运行 `pnpm exec cf cli search "create D1 database"` 等，再读对应帮助。
-  配置结构以安装包 `cf/config` 的声明和[程序化配置文档](https://developers.cloudflare.com/cf/projects/cloudflare-config/)为准。
+- 命令有变化时先用匿名操作描述运行 `cf cli search "create D1 database"` 等，再读对应帮助。
+  配置结构以 `@cloudflare/config/public` 的声明和[程序化配置文档](https://developers.cloudflare.com/cf/projects/cloudflare-config/)为准。
 
-保留现有登录时，先用 `pnpm exec cf auth list` 检查名称。以下为新建独立只读配置的示例，已有同名配置时跳过创建。
+保留现有登录时，先用 `cf auth list` 检查名称。以下为新建独立只读配置的示例，已有同名配置时跳过创建。
 
 ```sh
-pnpm exec cf auth create openhtml --no-browser --scopes user:read account:read zone:read dns.read ssl-and-certificates.read d1.read workers-r2.read workers-routes.read workers-scripts.read
-pnpm exec cf auth whoami --profile openhtml
+cf auth create openhtml --no-browser --scopes user:read account:read zone:read dns.read ssl-and-certificates.read d1.read workers-r2.read workers-routes.read workers-scripts.read
+cf auth whoami --profile openhtml
 ```
 
 选用此配置时运行 `export CLOUDFLARE_AUTH_PROFILE=openhtml`。只读配置不能用于部署。
@@ -54,20 +52,20 @@ pnpm exec cf auth whoami --profile openhtml
 先说明范围并让管理员核对。不要覆盖已有配置。请在同一终端执行后续命令。
 
 ```sh
-pnpm exec cf auth create openhtml-deploy --no-browser --scopes user:read account:read zone:read dns.write ssl-and-certificates.read d1.write workers-r2.write workers-routes.write workers-scripts.write
+cf auth create openhtml-deploy --no-browser --scopes user:read account:read zone:read dns.write ssl-and-certificates.read d1.write workers-r2.write workers-routes.write workers-scripts.write
 export CLOUDFLARE_AUTH_PROFILE=openhtml-deploy
-pnpm exec cf auth whoami
+cf auth whoami
 ```
 
 ## Step 2 · 自动发现可用域名并确认
 
 ```sh
-pnpm exec cf zones list --status active --per-page 50 --page 1
+cf zones list --status active --per-page 50 --page 1
 ```
 
 读完所有分页，列出所属账号和域名，让用户选一个专用域名（Zone）。解释“专用”是这个域名下没有官网、邮箱等要保留的业务。已有可用域名就跳过购买。
 
-**没有合适的域名时**，用 `pnpm exec cf zones list --per-page 50 --page 1` 逐页检查所有状态，先确认账号、权限和待激活的域名，不能把查询失败或尚在生效当成需要购买。已有其他注册商的域名可按 [接入指南](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/) 单独规划，未经确认不要迁移 DNS。决定新购时这样带用户操作。
+**没有合适的域名时**，用 `cf zones list --per-page 50 --page 1` 逐页检查所有状态，先确认账号、权限和待激活的域名，不能把查询失败或尚在生效当成需要购买。已有其他注册商的域名可按 [接入指南](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/) 单独规划，未经确认不要迁移 DNS。决定新购时这样带用户操作。
 
 1. 根据用户想要的名字给两三个简短的英文候选，说明可用性和价格以结账页为准。请用户在目标账号打开 [注册域名](https://dash.cloudflare.com/?to=/:account/registrar/register)，输入候选并点 Search，选择可用域名。搜不到就换名字或后缀。
 2. 请用户核对完整拼写、注册年数、首期总价、续费价格、币种和自动续费安排。由本人填写真实联系人及付款资料，阅读条款，决定是否点击 Complete purchase。不要接收支付截图，也不要替用户同意条款。[官方购域说明](https://developers.cloudflare.com/registrar/get-started/register-domain/)
@@ -90,21 +88,19 @@ HOST="$ADMIN.$ZONE"
 ## Step 3 · 检查资源、DNS 和路由冲突
 
 ```sh
-pnpm exec cf r2 buckets list
-pnpm exec cf d1 list --name openhtml-db
-pnpm exec cf workers scripts search --name openhtml
-pnpm exec cf workers list --page 1 --per-page 10
-pnpm exec cf dns records list --zone "$ZONE_ID" --name "$HOST"
-pnpm exec cf dns records list --zone "$ZONE_ID" --name "*.$ZONE"
-pnpm exec cf dns records list --zone "$ZONE_ID" --per-page 100 --page 1
-pnpm exec cf ssl certificate-packs list --zone "$ZONE_ID"
+cf r2 buckets list
+cf d1 list --name openhtml-db
+cf workers scripts search --name openhtml
+cf workers list --page 1 --per-page 10
+cf dns records list --zone "$ZONE_ID" --name "$HOST"
+cf dns records list --zone "$ZONE_ID" --name "*.$ZONE"
+cf dns records list --zone "$ZONE_ID" --per-page 100 --page 1
+cf ssl certificate-packs list --zone "$ZONE_ID"
 ```
 
 逐页检查 `cf workers list` 返回的每个 Worker 的 `references.domains`，按 `zone_id` 和 `hostname` 核对自定义域名。
-该字段不包含区域路由。cf 1.1.0 的 `workers triggers` 只有 deploy，不能用写操作探测路由。
-用仓库脚本查询区域路由、交叉核对自定义域名。脚本通过锁定的 cf 1.1.0 内部请求模块发送 GET，
-沿用 cf 登录，不提取密钥。升级 cf 后必须重新验证该模块。使用命名配置时，在同一终端导出
-`CLOUDFLARE_AUTH_PROFILE`，确保脚本与 cf 命令身份一致。
+该字段不包含区域路由。用下列脚本沿用全局 cf 登录，只读查询路由和自定义域名。使用命名配置时，在同一终端导出 `CLOUDFLARE_AUTH_PROFILE`。
+若新版 cf 的内部接口变化导致脚本无法运行，用 `cf cli search` 查找对应的只读命令。未完整核验前停止部署，禁止用写操作探测路由。
 
 ```sh
 node scripts/check-routes.mjs "$ACCOUNT_ID" "$ZONE_ID"
@@ -124,16 +120,15 @@ node scripts/check-routes.mjs "$ACCOUNT_ID" "$ZONE_ID"
 
 用一句话列出目标账号、域名、管理台和预览示例，以及准备新建或复用的资源、管理和预览路由和可能的费用。确保实际改动在用户确认的范围内，预检全部通过才继续。
 
-只对缺少的专用资源执行创建。记录 D1 返回的 UUID。保留 `--sql=` 中的等号，
-否则 cf 1.1.0 会将第二份迁移开头的 SQL 注释当成命令选项。
+只对缺少的专用资源执行创建。记录 D1 返回的 UUID。保留 `--sql=` 中的等号，避免把 SQL 开头的注释当成命令选项。
 
 ```sh
-pnpm exec cf r2 buckets create --name openhtml-sites
-pnpm exec cf d1 create --name openhtml-db
+cf r2 buckets create --name openhtml-sites
+cf d1 create --name openhtml-db
 DB_ID='替换为 D1 UUID'
-pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0001_init.sql)"
-pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0002_versions.sql)"
-pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0003_accounts.sql)"
+cf d1 query "$DB_ID" --sql="$(cat migrations/0001_init.sql)"
+cf d1 query "$DB_ID" --sql="$(cat migrations/0002_versions.sql)"
+cf d1 query "$DB_ID" --sql="$(cat migrations/0003_accounts.sql)"
 ```
 
 旧实例先按 [迁移与回退指南](docs/UPGRADE.md) 核对备份和停写窗口，从 0001 升级依次执行 0002、0003，从 0002 升级只执行 0003。保留管理域名及临时访问域名路由。
@@ -141,8 +136,8 @@ pnpm exec cf d1 query "$DB_ID" --sql="$(cat migrations/0003_accounts.sql)"
 仅在新实例上写入用户确认的值。旧实例先查询当前设置，避免每次升级重置它们。
 
 ```sh
-pnpm exec cf d1 query "$DB_ID" --sql "UPDATE settings SET value=CASE key WHEN 'base_domain' THEN ? WHEN 'admin_subdomain' THEN ? WHEN 'preview_prefix' THEN ? END, updated_at=unixepoch()*1000 WHERE key IN ('base_domain','admin_subdomain','preview_prefix')" --params "$ZONE" "$ADMIN" "$PREFIX"
-pnpm exec cf d1 query "$DB_ID" --sql "SELECT key,value FROM settings ORDER BY key"
+cf d1 query "$DB_ID" --sql "UPDATE settings SET value=CASE key WHEN 'base_domain' THEN ? WHEN 'admin_subdomain' THEN ? WHEN 'preview_prefix' THEN ? END, updated_at=unixepoch()*1000 WHERE key IN ('base_domain','admin_subdomain','preview_prefix')" --params "$ZONE" "$ADMIN" "$PREFIX"
+cf d1 query "$DB_ID" --sql "SELECT key,value FROM settings ORDER BY key"
 ```
 
 编辑 `cloudflare.config.ts`，保留原 `entrypoint`、兼容性标志、`assets.runWorkerFirst: true`、`workersDev: false` 和三个绑定。
@@ -163,7 +158,7 @@ triggers: [
 pnpm test
 pnpm typecheck
 pnpm build
-pnpm exec cf deploy --prebuilt --dry-run
+cf deploy --prebuilt --dry-run
 ```
 
 核对产物路径 `.cloudflare/output/v1/`、目标账号、两个路由、数据库 UUID、桶与 Static Assets。
@@ -179,15 +174,15 @@ pnpm exec cf deploy --prebuilt --dry-run
 **新实例上线前确保所有者现在就能建号。** 第一个成功提交的人会成为唯一管理员。提前给出登录网址，如所有者不在场，暂停在开放公网之前。域名可访问后立即引导建号，不要先做耗时验收。
 
 ```sh
-pnpm exec cf deploy --prebuilt
+cf deploy --prebuilt
 ```
 
 新版不接收管理员密钥。旧版升级先按 [升级指南](docs/UPGRADE.md) 处理。
 更新 DNS 前再次核对 Step 3。仅对**缺少且已确认**的记录逐项创建橙云代理，绝不改写既有记录。
 
 ```sh
-pnpm exec cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"$HOST\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
-pnpm exec cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"*.$ZONE\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
+cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"$HOST\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
+cf dns records create --zone "$ZONE_ID" --body "{\"type\":\"AAAA\",\"name\":\"*.$ZONE\",\"content\":\"100::\",\"proxied\":true,\"ttl\":1}"
 curl -qfsS "https://$HOST/llms.txt"
 ```
 

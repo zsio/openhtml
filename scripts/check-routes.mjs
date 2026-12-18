@@ -1,22 +1,44 @@
-// cf 1.1.0 has no route list subcommand. Use the same authenticated GET
-// helper as its CLI commands, without handling credentials in OpenHTML.
-import { readFileSync } from "node:fs";
+// cf workers list omits zone routes. Use the installed CLI's authenticated
+// GET client until cf exposes both lists as read-only commands.
+import { execFileSync } from "node:child_process";
+import { readdirSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const [account, zone] = process.argv.slice(2);
 if (![account, zone].every((id) => /^[a-f0-9]{32}$/.test(id ?? ""))) {
   throw new Error("Usage: node scripts/check-routes.mjs <account-id> <zone-id>");
 }
-const manifest = import.meta.resolve("cf/package.json");
-if (JSON.parse(readFileSync(new URL(manifest), "utf8")).version !== "1.1.0") {
-  throw new Error("Revalidate the cf route list client before upgrading cf.");
+
+const root = join(execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim(), "cf");
+const executable = execFileSync("sh", ["-c", "command -v cf"], { encoding: "utf8" }).trim();
+if (realpathSync(executable) !== realpathSync(join(root, "bin", "cf"))) {
+  throw new Error("The active cf differs from the global npm installation. Check PATH.");
 }
-// Private, version-pinned export. Fail closed if the bundled module changes.
-const { t: cfGet } = await import(new URL("./dist/raw-fetch-eCIsaMFG.mjs", manifest));
+
+// Bundle filenames change between releases. Require named helpers and fail
+// closed if the CLI changes its interface. Never read credentials ourselves.
+async function helper(prefix, name) {
+  const dist = join(root, "dist");
+  for (const file of readdirSync(dist)) {
+    if (!file.startsWith(prefix) || !file.endsWith(".mjs")) continue;
+    const module = await import(pathToFileURL(join(dist, file)));
+    if (typeof module[name] === "function") return module[name];
+  }
+  throw new Error(`Installed cf lacks ${name}. Stop deployment and check cf cli search.`);
+}
+
+const resolveProfile = await helper("oauth-", "resolveProfile");
+const createCommandClient = await helper("auth-", "createCommandClient");
+resolveProfile(process.env.CLOUDFLARE_AUTH_PROFILE);
+const client = await createCommandClient({});
 
 async function list(path, field) {
   let data;
   try {
-    data = JSON.parse(await cfGet(path, { method: "GET", timeoutMs: 15000 }));
+    const response = await client.fetch(client.baseUrl + path, { method: "GET" }, { timeoutInSeconds: 15 });
+    if (!response.ok) throw Object.assign(new Error(), { statusCode: response.status });
+    data = await response.json();
   } catch (error) {
     throw new Error(`cf GET ${path} failed (${error.statusCode ?? "client error"}). Check cf auth whoami.`);
   }

@@ -50,7 +50,7 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 ### Project and data
 
 - `package.json`, `pnpm-lock.yaml` and `.node-version` pin the toolchain and define the project commands.
-- `cloudflare.config.ts` uses `cf/config` for the Worker, bindings, asset handling and scheduled trigger.
+- `cloudflare.config.ts` uses `@cloudflare/config/public` for the Worker, bindings, asset handling and scheduled trigger.
 - `vite.config.ts` registers React, Tailwind v4 and `@cloudflare/vite-plugin`.
 - `vitest.config.ts` keeps tests separate from the dev server. `tsconfig.json` enables strict checking.
 - `migrations/0001_init.sql` creates `sites`, `devices`, `device_codes`, `settings` and `garbage`.
@@ -94,7 +94,7 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 - `src/web/components/` contains `Layout.tsx`, `Uploader.tsx`, `Terminal.tsx` and `ui.tsx`.
 - `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
 - `src/web/styles.css` owns the responsive light theme.
-- `scripts/check-routes.mjs` lists routes and custom domains via the pinned cf client and its active profile.
+- `scripts/check-routes.mjs` lists routes and custom domains via the global cf client and its active profile.
 - First-run setup uses only a username and password at `/login` from any network. Do not require a setup code or a deployment IP. The owner enters them privately. Never request or generate a password for them.
 - `migrations/0003_accounts.sql` and `src/worker/auth/account.ts` own single-admin setup, login and password rotation.
   Browser sessions and device API keys are distinct. Never authorize a device directly through D1 or accept administrator passwords as API keys.
@@ -108,8 +108,8 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 
 ## 4. Non-negotiable invariants
 
-1. Use Node.js LTS and pnpm. Invoke the pinned modern CLI with `pnpm exec cf`.
-   Follow the installed `cf/config` types. Never run cf under Bun.
+1. Use Node.js LTS and pnpm. Install or update the Cloudflare CLI with `npm install -g cf@latest` and invoke `cf` directly.
+   Follow the installed `@cloudflare/config/public` types. Never run cf under Bun.
    Never create `wrangler.toml` or `wrangler.jsonc`, or block a non-TTY on an interactive prompt.
 2. Keep `worker.assets.runWorkerFirst: true` and the `ASSETS` binding.
    Only the exact admin origin or bare localhost may reach `env.ASSETS.fetch`.
@@ -141,5 +141,5 @@ Never commit credentials. After every code change complete all four checks befor
 - `pnpm typecheck` — run strict `tsc --noEmit`.
 - `pnpm build` — build the Worker and admin assets into `.cloudflare/output/v1/`.
 
-For deployment-related changes, also inspect `pnpm exec cf deploy --prebuilt --dry-run`.
+For deployment-related changes, also inspect `cf deploy --prebuilt --dry-run`.
 Keep this map, the publishing skill, [README.md](./README.md), [the guide](docs/GUIDE.md) and deployment commands synchronized.

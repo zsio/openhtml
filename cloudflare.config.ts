@@ -1,4 +1,4 @@
-import { bindings, defineConfig, triggers } from "cf/config";
+import { bindings, defineConfig, triggers } from "@cloudflare/config/public";
 
 export default defineConfig({
   worker: {
