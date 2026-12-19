@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
-import { Globe, Laptop, LogOut, Settings2 } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { api, queryClient } from "../api-client";
-import { Brand, ErrorText } from "./ui";
+import { Brand, Dropdown, ErrorText } from "./ui";
+import { Terminal } from "./Terminal";
 
 const navigation = [
-  { to: "/", icon: Globe, label: "网页" },
-  { to: "/devices", icon: Laptop, label: "设备" },
-  { to: "/settings", icon: Settings2, label: "设置" },
+  { to: "/", label: "工作台" },
+  { to: "/devices", label: "设备管理" },
+  { to: "/settings", label: "系统设置" },
 ] as const;
 
 export function Layout() {
@@ -30,22 +31,35 @@ export function Layout() {
           <Link to="/" aria-label="OpenHTML 首页">
             <Brand />
           </Link>
-          <nav>
-            {navigation.map(({ to, icon: Icon, label }) => (
+          <nav aria-label="主导航">
+            {navigation.map(({ to, label }) => (
               <Link key={to} to={to} activeOptions={{ exact: true }} activeProps={{ className: "active" }}>
-                <Icon size={17} />
                 {label}
               </Link>
             ))}
           </nav>
           <div className="account">
-            <span className="instance">
-              <i />
-              {location.host}
-            </span>
-            <button className="icon" title="退出登录" aria-label="退出登录" onClick={() => logout.mutate()}>
-              <LogOut />
-            </button>
+            <Terminal />
+            <span className="divider" />
+            <Dropdown
+              label="管理员菜单"
+              className="profile"
+              trigger={
+                <>
+                  <span className="avatar" aria-hidden="true" />
+                  <ChevronDown size={15} />
+                </>
+              }
+            >
+              <div className="profile-name">
+                管理员<p className="muted break-all">{location.host}</p>
+              </div>
+              <hr />
+              <button disabled={logout.isPending} onClick={() => logout.mutate()}>
+                <LogOut />
+                退出登录
+              </button>
+            </Dropdown>
           </div>
         </div>
       </header>

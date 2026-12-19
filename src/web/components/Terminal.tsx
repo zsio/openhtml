@@ -1,6 +1,6 @@
 import { INSTALL } from "../../shared/constants";
 import { useState } from "react";
-import { Terminal as Prompt } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { CopyButton, Modal } from "./ui";
 
 function Command({ command }: { command: string }) {
@@ -18,7 +18,7 @@ export function Terminal() {
   return (
     <>
       <button className="btn secondary" onClick={() => setOpen(true)}>
-        <Prompt size={17} />
+        <Sparkles size={17} />
         连接 AI 助手
       </button>
       {open && (
@@ -27,7 +27,9 @@ export function Terminal() {
             <h3>把这段话发给 AI 助手</h3>
             <div className="command">
               <span className="select-all text-sm">{prompt}</span>
-              <CopyButton value={prompt} label="复制连接说明" />
+            </div>
+            <div className="mt-3">
+              <CopyButton value={prompt} label="复制连接说明" variant="primary" />
             </div>
             <p className="muted mt-3">
               收到配对码后，打开激活链接，核对设备名称和配对码。请在 10 分钟内批准，别把密码发给助手。
@@ -47,7 +49,9 @@ export function Terminal() {
               <div>
                 <h3>分享公开网页</h3>
                 <p className="muted">需要密码时请使用管理台或新版 Skill。</p>
-                <Command command={'tar -czf - -C ./dist . | curl -q -K "$HOME/.config/openhtml/curlrc" -T -'} />
+                <Command
+                  command={'tar -czf - -C ./dist . | curl -q -K "$HOME/.config/openhtml/curlrc" -T -'}
+                />
               </div>
             </div>
           </details>

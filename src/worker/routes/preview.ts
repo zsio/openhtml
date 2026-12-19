@@ -1,4 +1,4 @@
-import { challenge } from "../auth/visitor";
+import { adminOrigin, challenge } from "../auth/visitor";
 import type { SiteRow } from "../db/sites";
 import { contentType } from "../../shared/constants";
 import { directory, expired, findSite, removeSite } from "../db/sites";
@@ -27,10 +27,19 @@ export async function preview(c: AppContext, slug: string, granted?: SiteRow) {
     c.executionCtx.waitUntil(removeSite(c.env.DB, row, "expired"));
     return notice(410);
   }
+  // The gallery reads public files without cookies. Never turn a visitor grant
+  // or an old URL into a cross-origin read, even for a matching ETag.
+  const cover = c.var.url.searchParams.get("__openhtml_cover");
+  if (
+    cover !== null &&
+    (granted || row.password_hash || cover !== row.version || c.req.header("Origin") !== adminOrigin(c))
+  )
+    return notice(404);
   if (row.password_hash && !granted) return challenge(c, row);
-  const cache = granted
-    ? "no-store"
-    : (row.cache ?? (await c.env.DB.prepare("SELECT cache FROM policies").first<string>("cache")));
+  const cache =
+    granted || cover !== null
+      ? "no-store"
+      : (row.cache ?? (await c.env.DB.prepare("SELECT cache FROM policies").first<string>("cache")));
   const seconds = Math.min(
     Number(cache),
     row.expires_at === null ? Infinity : Math.floor((row.expires_at - Date.now()) / 1000),
@@ -52,7 +61,7 @@ export async function preview(c: AppContext, slug: string, granted?: SiteRow) {
   if (new TextEncoder().encode(prefix + path + "/index.html").length > 1024) return notice(404);
   const candidates = path ? [path, path + "/index.html"] : ["index.html"];
   const accept = c.req.header("Accept") ?? "";
-  if (path && !path.split("/").at(-1)!.includes(".") && /text\/html|\*\/\*/i.test(accept))
+  if (cover === null && path && !path.split("/").at(-1)!.includes(".") && /text\/html|\*\/\*/i.test(accept))
     candidates.push("index.html");
   for (const candidate of candidates) {
     const file = await c.var.storage.get(prefix + candidate);
@@ -71,6 +80,10 @@ export async function preview(c: AppContext, slug: string, granted?: SiteRow) {
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
       "Cross-Origin-Resource-Policy": "same-origin",
     });
+    if (cover !== null) {
+      headers.set("Access-Control-Allow-Origin", adminOrigin(c));
+      headers.append("Vary", "Origin");
+    }
     if (type === "application/pdf") headers.set("Content-Disposition", "attachment");
     const cached =
       cache !== "no-store" &&

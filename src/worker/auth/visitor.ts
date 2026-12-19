@@ -48,7 +48,7 @@ export async function protection(c: AppContext, row: SiteRow | null, access: z.i
   };
 }
 
-function adminOrigin(c: AppContext) {
+export function adminOrigin(c: AppContext) {
   const u = c.var.url;
   return u.hostname.endsWith(".localhost") || u.hostname === "localhost"
     ? u.protocol + "//localhost" + u.host.slice(u.hostname.length)
@@ -86,10 +86,25 @@ function screen(c: AppContext, row: SiteRow, path: string, history: string, erro
   );
   return c.html(
     `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>访问验证 · OpenHTML</title>
- <style>*{box-sizing:border-box}body{font:16px system-ui;background:#f8fafc;color:#334155;display:grid;place-items:center;min-height:95svh}form{width:min(92vw,380px);padding:32px;background:white;border:1px solid #e2e8f0;border-radius:16px}strong{color:#315be8}input,button{font:inherit;width:100%;padding:12px;border:1px solid #e2e8f0;border-radius:8px;margin-top:12px}button{background:#315be8;color:white}p{overflow-wrap:anywhere}</style>
- <form method="post" action="/visitor/${row.slug}"><strong>OpenHTML</strong><h2>此网页需要密码</h2><p>${escape(row.slug)}</p>
+ <style>
+ *{box-sizing:border-box}
+ body{margin:0;font:15px/1.55 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#334155;display:grid;place-items:center;min-height:100svh}
+ form{width:min(91vw,410px);padding:clamp(24px,6vw,38px);background:white;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 10px 38px #1939700b}
+ strong{display:flex;align-items:center;gap:9px;letter-spacing:-.6px;font-size:21px;color:#121f36}
+ h1{font-size:23px;color:#121f36;margin:28px 0 4px}
+ label{display:block;font-weight:600;font-size:14px}
+ input,button{font-family:inherit;font-size:16px;width:100%;height:46px;padding:0 12px;border:1px solid #dce3ec;border-radius:9px;margin-top:8px}
+ input:focus{outline:none;border-color:#7896ff;box-shadow:0 0 0 3px #edf2ff}
+ button{background:#255ce6;color:white;cursor:pointer;font-size:15px;font-weight:600;border:0;margin-top:20px}
+ button:hover{background:#204fcf}
+ p{overflow-wrap:anywhere;font-size:14px;color:#64748b;margin:0 0 24px}
+ p[role=alert]{color:#c21e39;margin:8px 0 0}
+ </style>
+ <form method="post" action="/visitor/${row.slug}">
+ <strong><svg aria-hidden="true" width="36" height="28" viewBox="0 0 176 136"><path d="M1 40 175 1 62 73Z" fill="#538dff"/><path d="m62 73 113-72L76 132Z" fill="#b4dbff"/><path d="m76 132 8-48 41 17Z" fill="#173c9b"/><path d="M84 84 175 1l-31 121Z" fill="#2256e3"/></svg>OpenHTML</strong>
+ <h1>此网页需要密码</h1><p>请输入分享者为 ${escape(row.slug)} 设置的访问密码。</p>
  <input type="hidden" name="path" value="${escape(path)}"><input type="hidden" name="history" value="${escape(history)}">
- <label>访问密码<input autofocus required type="password" name="password" maxlength="128" autocomplete="off"></label>
+ <label>访问密码<input autofocus required type="password" name="password" maxlength="128" placeholder="输入访问密码" autocomplete="off"></label>
  ${error ? '<p role="alert">密码不正确，请重新输入。</p>' : ""}<button>访问网页</button></form></html>`,
     error ? 401 : 200,
   );

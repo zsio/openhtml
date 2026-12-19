@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Eye, EyeOff, KeyRound } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
 import { api, parseResponse } from "../api-client";
 import { Brand, ErrorText } from "../components/ui";
 
@@ -34,67 +34,85 @@ export function LoginPage() {
   });
   return (
     <main className="center login">
-      <form
-        className="card login-card"
-        onSubmit={(event) => {
-          event.preventDefault();
-          login.mutate(event.currentTarget);
-        }}
-      >
-        <Brand />
-        <h1>{setup ? "创建管理员账号" : "登录管理台"}</h1>
-        <ErrorText error={account.error} />
-        {account.isPending ? (
-          <p role="status">正在检查账号…</p>
-        ) : account.error ? (
-          <button type="button" className="btn mt-5" onClick={() => account.refetch()}>
-            刷新
-          </button>
-        ) : (
-          <>
-            <p className="muted">
-              {setup
-                ? "设置用户名和密码，今后用它们登录管理台。"
-                : next.startsWith("/approve/") || next === "/activate"
-                  ? "登录后核对配对码并授权设备。"
-                  : "使用管理员账号管理分享的网页。"}
-            </p>
-            <label className="mt-5" htmlFor="username">
-              用户名
-            </label>
-            <input id="username" name="username" autoComplete="username" required maxLength={64} />
-            <label className="mt-4" htmlFor="password">
-              密码
-            </label>
-            <div className="field">
-              <KeyRound size={17} />
-              <input
-                id="password"
-                name="password"
-                required
-                minLength={setup ? 12 : 1}
-                maxLength={128}
-                type={visible ? "text" : "password"}
-                autoComplete={setup ? "new-password" : "current-password"}
-                placeholder={setup ? "至少 12 个字符" : ""}
-              />
-              <button
-                className="icon"
-                type="button"
-                aria-label={visible ? "隐藏密码" : "显示密码"}
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? <EyeOff /> : <Eye />}
-              </button>
-            </div>
-            <ErrorText error={login.error} />
-            <button className="btn primary w-full mt-5" disabled={login.isPending}>
-              {login.isPending ? "正在验证…" : setup ? "创建并登录" : "登录"}
-              <ArrowRight size={17} />
+      <div className="login-frame card">
+        <div className="login-art sky">
+          <Brand />
+          <div>
+            <h2>一个链接，分享你的网页</h2>
+            <p>让演示、报告和互动课件在浏览器里打开。</p>
+          </div>
+        </div>
+        <form
+          className="login-card"
+          onSubmit={(event) => {
+            event.preventDefault();
+            login.mutate(event.currentTarget);
+          }}
+        >
+          <h1>{setup ? "创建管理员账号" : "登录管理台"}</h1>
+          <ErrorText error={account.error} />
+          {account.isPending ? (
+            <p role="status">正在检查账号…</p>
+          ) : account.error ? (
+            <button type="button" className="btn mt-5" onClick={() => account.refetch()}>
+              刷新
             </button>
-          </>
-        )}
-      </form>
+          ) : (
+            <>
+              <p className="muted">
+                {setup
+                  ? "设置用户名和密码，今后用它们登录管理台。"
+                  : next.startsWith("/approve/") || next === "/activate"
+                    ? "登录后核对配对码并授权设备。"
+                    : "使用管理员账号管理分享的网页。"}
+              </p>
+              <label className="mt-5" htmlFor="username">
+                用户名
+              </label>
+              <div className="field">
+                <UserRound size={17} />
+                <input
+                  id="username"
+                  name="username"
+                  autoComplete="username"
+                  placeholder="输入用户名"
+                  required
+                  maxLength={64}
+                />
+              </div>
+              <label className="mt-4" htmlFor="password">
+                密码
+              </label>
+              <div className="field">
+                <KeyRound size={17} />
+                <input
+                  id="password"
+                  name="password"
+                  required
+                  minLength={setup ? 12 : 1}
+                  maxLength={128}
+                  type={visible ? "text" : "password"}
+                  autoComplete={setup ? "new-password" : "current-password"}
+                  placeholder={setup ? "至少 12 个字符" : "输入密码"}
+                />
+                <button
+                  className="icon"
+                  type="button"
+                  aria-label={visible ? "隐藏密码" : "显示密码"}
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff /> : <Eye />}
+                </button>
+              </div>
+              <ErrorText error={login.error} />
+              <button className="btn primary w-full mt-5" disabled={login.isPending}>
+                {login.isPending ? "正在验证…" : setup ? "创建并登录" : "登录"}
+                <ArrowRight size={17} />
+              </button>
+            </>
+          )}
+        </form>
+      </div>
       <span className="instance">
         <i />
         {location.host}

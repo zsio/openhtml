@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { PolicyForm } from "../components/SiteOptions";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Save } from "lucide-react";
+import { CheckCircle2, Save, Globe, HardDrive, KeyRound } from "lucide-react";
 import { MAX_ZIP_MB } from "../../shared/constants";
 import type { Settings } from "../../shared/types";
 import { api, parseResponse, queryClient, settingsQuery } from "../api-client";
@@ -15,6 +16,7 @@ function Form({ values }: { values: Settings }) {
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["policy"] });
       await queryClient.invalidateQueries({ queryKey: ["sites"] });
     },
   });
@@ -117,14 +119,34 @@ function Form({ values }: { values: Settings }) {
 }
 export function SettingsPage() {
   const settings = useQuery(settingsQuery);
+  const [panel, setPanel] = useState("general");
+  const sections = [
+    { id: "general", icon: Globe, name: "域名与发布" },
+    { id: "policy", icon: HardDrive, name: "资源管理" },
+    { id: "account", icon: KeyRound, name: "账号安全" },
+  ];
   return (
-    <div className="max-w-3xl mx-auto">
+    <>
       <h1 className="mb-6">系统设置</h1>
-      <ErrorText error={settings.error} />
-      {settings.data && <Form values={settings.data} />}
-      <PolicyForm />
-      <PasswordForm />
-    </div>
+      <div className="settings-layout">
+        <div role="group" aria-label="设置分类" className="settings-sections">
+          {sections.map(({ id, icon: Icon, name }) => (
+            <button key={id} aria-pressed={panel === id} onClick={() => setPanel(id)}>
+              <Icon size={17} />
+              {name}
+            </button>
+          ))}
+        </div>
+        <div hidden={panel !== "general"}>
+          <ErrorText error={settings.error} />
+          {settings.data && <Form values={settings.data} />}
+        </div>
+        <div hidden={panel !== "policy"}>
+          <PolicyForm />
+        </div>
+        {panel === "account" && <PasswordForm />}
+      </div>
+    </>
   );
 }
 
@@ -141,7 +163,7 @@ function PasswordForm() {
   });
   return (
     <form
-      className="card config mt-6 p-5 sm:p-7"
+      className="card config p-5 sm:p-7"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(e.currentTarget);

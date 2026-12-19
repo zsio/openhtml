@@ -89,10 +89,14 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 
 ### SPA, operations and tests
 
-- `index.html` and `public/mark.svg` are the dashboard entry and logo.
+- `index.html` and `public/mark.svg` are the dashboard entry and logo. `public/flight.svg` and `public/inbox.svg` illustrate publishing and the empty share list.
 - `src/web/main.tsx`, `src/web/router.tsx` and `src/web/api-client.ts` own providers, guards and typed Hono RPC.
 - `src/web/files.ts` walks directory entries and composes TAR Blobs from File references.
 - `src/web/components/` contains `Layout.tsx`, `Uploader.tsx`, `Terminal.tsx` and `ui.tsx`.
+  `DashboardPage.tsx` owns list and gallery views, search, filters, sorting and selection. `Uploader.tsx` handles file selection, explicit update confirmation and sharing results.
+  `SiteArt.tsx` loads nearby gallery covers and uses `public/prints.svg` for the list and fallback.
+  `src/web/cover.ts` rasterizes inert public HTML or a supplied screenshot. `cover-files.ts` bounds versioned resource reads.
+  Never embed live uploaded pages in the dashboard or run their scripts for a cover.
 - `src/web/pages/` contains `LoginPage.tsx`, `DashboardPage.tsx`, `DevicesPage.tsx`, `SettingsPage.tsx` and `ApprovePage.tsx`.
 - `src/web/styles.css` owns the responsive light theme.
 - `scripts/openhtml.mjs` and `scripts/ops/` manage operator-approved installs, checks, upgrades and repairs. Never enable unattended updates by default.
@@ -105,6 +109,7 @@ Guide the owner one action at a time. Never collect passwords or payment informa
 - `skills/openhtml/SKILL.md` is the installable onboarding and publishing skill. Its `scripts/device.mjs` checks the instance and pairs devices. `test/skill.test.ts` exercises it with curl.
 - `test/fixture.ts` provides isolated D1 and request fixtures. `test/auth.test.ts` covers sessions and pairing.
 - `test/deploy.test.ts` covers routing, ownership, expiration, concurrency and preview semantics.
+- `test/cover.test.ts` checks dashboard-origin reads of current public files and gallery resource limits.
 - `test/tar-stream.test.ts` covers fragmented archives, paths and limits.
 - `test/{migration,versions,visitor,cleanup,scanner}.test.ts` cover upgrade, permission and lifecycle cases.
 - `test/runtime.test.ts` exercises the Worker in workerd with emulated D1 and R2.

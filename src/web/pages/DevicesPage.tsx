@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Laptop, MonitorSmartphone } from "lucide-react";
+import { Laptop, MonitorSmartphone, Plus, ScanLine } from "lucide-react";
 import type { Device } from "../../shared/types";
 import { api, devicesQuery, parseResponse, queryClient } from "../api-client";
-import { Terminal } from "../components/Terminal";
 import { CopyButton, dateText, ErrorText, Modal } from "../components/ui";
 
 export function DevicesPage() {
@@ -20,13 +19,14 @@ export function DevicesPage() {
   return (
     <>
       <div className="title-row device-title">
-        <h1>API Key 与设备</h1>
+        <h1>设备管理</h1>
         <div className="flex flex-wrap gap-2">
           <a className="btn" href="/activate">
+            <ScanLine size={16} />
             输入配对码
           </a>
-          <Terminal />
           <button className="btn primary" onClick={() => edit("new")}>
+            <Plus size={17} />
             创建 API Key
           </button>
         </div>
@@ -128,7 +128,12 @@ function KeyEditor({ device, close }: { device: Device | "new"; close: () => voi
     },
   });
   return (
-    <Modal title={token ? "保存 API Key" : device === "new" ? "创建 API Key" : "重命名"} close={close}>
+    <Modal
+      title={token ? "保存 API Key" : device === "new" ? "创建 API Key" : "重命名"}
+      close={close}
+      busy={save.isPending}
+      lightDismiss={!token}
+    >
       {token ? (
         <>
           <p>完整密钥仅显示一次，请存入密码管理器。不要发送到聊天或放进网页。</p>

@@ -57,6 +57,8 @@ If only curl and sh are available, use the [manual pairing path](https://github.
 
 ## 2. Select the public artifact
 
+When guiding a dashboard user, choose files in 工作台, then set access and expiry before publishing. For an existing link, use 我的分享 → 更多操作 → 更新网页 and confirm the target. 复制链接 copies just the URL. 复制分享信息（含密码） also includes the newly issued visitor password.
+
 A plain PUT creates a public link. Admin login only protects publishing. Use section 3 for private content,
 named creations and replacements. Stop if that service lacks the required capabilities. Do not assume
 virus scanning is enabled. Bundle local dependencies, since external scripts and requests are restricted.
@@ -68,6 +70,8 @@ Inspect project scripts and lockfiles to choose the appropriate build command
 (e.g. `pnpm build`). For a frontend, publish the resulting static directory with
 an entry page and assets. Keep source trees, secrets and server code out of it.
 A standalone HTML upload has no sibling files. Use the directory for relative assets.
+
+The dashboard gallery renders public static first screens without executing page scripts. For trusted public builds that need JavaScript to display content, capture the finished 1280 × 720 first screen locally when feasible. Check the screenshot for sensitive data before including it. Place it beside the entry file and reference it in the output HTML head with `<meta name="openhtml:cover" content="cover.png">`. Refresh it when the content changes. Do not add screenshots to protected content or upload local-only data. This convention does not change the publishing or confirmation flow.
 
 ```sh
 # One self-contained page

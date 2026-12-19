@@ -1,5 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="11" fill="#345bde"/>
-  <path d="M14 13 7 20l7 7m12-14 7 7-7 7" fill="none" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m22.4 10-4.8 20" stroke="#cedcff" stroke-width="3.1" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 136">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="1" x2=".96" y2="0">
+      <stop stop-color="#2257e1"/><stop offset=".65" stop-color="#528ffe"/><stop offset="1" stop-color="#76baff"/>
+    </linearGradient>
+    <linearGradient id="wing" x1=".32" y1=".94" x2=".86" y2=".06">
+      <stop stop-color="#143ecb"/><stop offset=".55" stop-color="#3269f5"/><stop offset="1" stop-color="#548eff"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="1" x2="1" y2=".1">
+      <stop stop-color="#97cbff"/><stop offset=".42" stop-color="#c2ddff"/><stop offset="1" stop-color="#e8f6ff"/>
+    </linearGradient>
+  </defs>
+  <path d="M1 40 175 1 62 73Z" fill="url(#paper)"/>
+  <path d="m62 73 113-72L76 132Z" fill="url(#fold)"/>
+  <path d="m76 132 8-48 41 17Z" fill="#173c9b"/>
+  <path d="M84 84 175 1l-31 121Z" fill="url(#wing)"/>
+  <path d="M1 40 175 1 4 42Z" fill="#92d0ff"/>
+  <path d="m84 84 91-83-88 85Z" fill="#b1dfff"/>
 </svg>

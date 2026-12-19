@@ -97,19 +97,26 @@ export function ActivatePage() {
         location.assign("/approve/" + value);
       }}
     >
-      <Laptop size={30} />
+      <span className="tile">
+        <Laptop size={24} />
+      </span>
       <h1>连接新设备</h1>
       <label htmlFor="activation">输入设备上显示的 8 位配对码</label>
       <input
         id="activation"
         name="code"
         className="text-center uppercase"
+        onChange={() => setInvalid(false)}
         maxLength={12}
         autoComplete="one-time-code"
         placeholder="ABCD-2345"
         required
       />
-      {invalid && <p role="alert">请检查配对码格式</p>}
+      {invalid && (
+        <p className="error" role="alert">
+          请检查配对码格式
+        </p>
+      )}
       <button className="btn primary">核对设备</button>
     </form>
   );

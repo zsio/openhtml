@@ -28,7 +28,9 @@ Show /activate, short code and device name. Wait up to ten minutes for administr
 Never request passwords or private credentials. Stop on refusal, unexpected replies or connection failures.
 
 Share PUBLIC AI-created slides, reports or static files. Keep secrets and source trees out.
+In the dashboard choose files in 工作台, then review access and expiry. For an existing link use 我的分享 → 更多操作 → 更新网页 and confirm the target.
 Use self-contained HTML or local assets. External scripts and network calls are blocked.
+Gallery covers render public static content without scripts. For JS-driven public pages, an optional local screenshot may be bundled with <meta name="openhtml:cover" content="cover.png"> in the HTML head. Check that it is safe to share and update it with the page.
 Do not assume malware scanning is enabled. Use a new URL by default:
 curl -q -K "$HOME/.config/openhtml/curlrc" -T demo.html
 tar -czf - -C ./dist . | curl -q -K "$HOME/.config/openhtml/curlrc" -H "X-TTL: 24h" -T -

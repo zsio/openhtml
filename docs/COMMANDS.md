@@ -32,6 +32,21 @@ printf '%s' '{"action":"capabilities"}' | openhtml_command
 
 要求 HTTP 200、`contract=1`、`action=capabilities`、设备请求的 `data.role=device` 且 `data.actions` 包含所需命令。检查 `data.scan` 是 `disabled` 或 `required`。旧实例返回 HTML、404 或缺少能力时，停止相关操作。公开随机地址仍可直接 PUT。管理台通过同一管理域名的 `POST /_deploy` 使用相同命令。
 
+## 画廊封面
+
+列表继续显示插画。画廊在浏览器中按需渲染当前公开版本的静态首屏，每张最多读取 20 个文件、合计 8 MiB。每次最多同时生成两张，不请求外站。密码保护、已停用、已过期和历史版本不开放封面读取。
+
+对于依赖脚本的公开页面，可在入口 HTML 的 `<head>` 中加入 `<meta name="openhtml:cover" content="cover.png">` 并把本地首屏截图放在入口文件旁。支持 PNG、JPEG 和 WebP，建议 1280 × 720。截图和网页一起公开，更新时需同步更换。在工作台选择整个成品文件夹，或按原有流程用 curl 上传同一目录的打包结果。已有链接仍须走确认更新流程。
+
+浏览器从预览域名读取首屏素材，携带管理台来源和当前版本号。以下命令与画廊读取同一个文件，无需管理凭据。将 `VERSION` 换成 `sites.get` 返回的 `current_version_id`，域名换成实际值。
+
+```sh
+curl -qfsS -H 'Origin: https://drop.example.com' \
+  "https://p-demo.example.com/?__openhtml_cover=$VERSION" -o index-preview.html
+```
+
+响应是指定的公开原文件，合成缩略图由浏览器完成。版本或来源不匹配、受保护、已停用、文件不存在时返回 404。到期且尚未回收时返回 410。不要向预览域名发送设备密钥或登录凭据。
+
 ## 发布带密码的报告
 
 先准备目标。新建可以省略 slug。密码模式下不传密码时，服务端沿用现有密码，没有有效密码才生成。
@@ -58,7 +73,7 @@ current=$(printf '%s' '{"action":"sites.get","slug":"annual-report"}' | openhtml
 printf '%s' "$current" | jq '.data | {url,title,revision,expires_at,is_locked,protected}'
 ```
 
-确认用户确实要求替换这个网页后，使用刚看过的修订号。
+网页端从「我的分享」→「更多操作」→「更新网页」选择新文件，核对原地址和更新时间后确认。使用 curl 时，确认用户确实要求替换这个网页后，使用刚看过的修订号。
 
 ```sh
 prepared=$(printf '%s' "$current" | jq -c '{action:"publish.prepare",site_id:.data.site_id,if_revision:.data.revision,overwrite:true}' | openhtml_command)
